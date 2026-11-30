@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `pnpm preview` (local Workers runtime). Same values as .env.local.
+DATABASE_URL=postgresql://USER:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+BETTER_AUTH_SECRET=generate-with-openssl-rand-base64-32
+BETTER_AUTH_URL=http://localhost:8787

@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vgr-boutique",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // Self-reference, required by OpenNext. Must match "name" above.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "vgr-boutique" }
+  ],
+  "r2_buckets": [
+    // Bill PDFs (bills/...) and shop logo (logo/...). Create it once:
+    //   pnpm wrangler r2 bucket create vgr-files
+    { "binding": "FILES", "bucket_name": "vgr-files" }
+  ],
+  "vars": {
+    // Change to your custom domain if you add one.
+    "BETTER_AUTH_URL": "https://vgr-boutique.<your-subdomain>.workers.dev"
+  },
+  // Secrets (never in this file): DATABASE_URL, BETTER_AUTH_SECRET
+  //   pnpm wrangler secret put DATABASE_URL
+  //   pnpm wrangler secret put BETTER_AUTH_SECRET
+  "observability": { "enabled": true }
+}
