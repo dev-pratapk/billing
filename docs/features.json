@@ -1,0 +1,409 @@
+{
+  "_rules": "One feature at a time, in order, within the current phase. Only change `passes` and `notes`. Never delete or reword features or steps. A feature passes only when every step is demonstrably true and scripts/verify.sh passes.",
+  "current_phase": 1,
+  "features": [
+    {
+      "id": "P0-01",
+      "phase": 0,
+      "category": "setup",
+      "description": "Owner can log in; everything else needs a login",
+      "steps": [
+        "Visiting any app page while logged out redirects to /login",
+        "Wrong password shows 'Wrong email or password.'",
+        "Correct password lands on New Bill",
+        "POST /api/auth/sign-up/email is rejected",
+        "Log out returns to /login"
+      ],
+      "passes": true,
+      "notes": "Covered by e2e/smoke.spec.ts"
+    },
+    {
+      "id": "P0-02",
+      "phase": 0,
+      "category": "setup",
+      "description": "Responsive shell and PWA",
+      "steps": [
+        "Desktop shows a sidebar with New Bill, Products, Bills, Customers, Dashboard, Settings",
+        "Phone shows a bottom bar with 5 tabs plus Settings and Log out in the top bar",
+        "No horizontal scroll at 360px",
+        "manifest.webmanifest is served with 192/512/maskable icons",
+        "Service worker registers in production and /offline is shown with no connection"
+      ],
+      "passes": true,
+      "notes": "Install-on-phone still to be confirmed on a real Android device after first deploy"
+    },
+    {
+      "id": "P0-03",
+      "phase": 0,
+      "category": "setup",
+      "description": "Database schema and billing SQL functions",
+      "steps": [
+        "pnpm db:migrate on an empty database creates all tables from PLAN.md section 4",
+        "create_invoice saves invoice + items, decrements stock, logs 'sale' movements, upserts customer by phone",
+        "create_invoice rejects a payload whose totals don't add up",
+        "Bill numbers are VGR-0001, VGR-0002... with no gap after a failed save",
+        "cancel_invoice restores stock, logs 'sale_cancel', refuses a second cancel"
+      ],
+      "passes": true,
+      "notes": "Verified with psql against local Postgres. Needs an automated test (see P2-07)."
+    },
+
+    {
+      "id": "P1-01",
+      "phase": 1,
+      "category": "settings",
+      "description": "Categories manager",
+      "steps": [
+        "Settings shows the category list (seeded: Saree, Kurti, Scrunchie, Hamper, Bouquet)",
+        "Owner can add a category; duplicate names show a clear error",
+        "Owner can rename a category",
+        "A category used by products cannot be deleted (clear message); an unused one can"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-02",
+      "phase": 1,
+      "category": "products",
+      "description": "Add a product with variants",
+      "steps": [
+        "Add product form: name, category, description",
+        "Add one or more variants: size, colour, MRP, selling price, cost price, opening stock, low-stock threshold",
+        "Each variant gets an auto SKU (VGR000001...) used as its barcode",
+        "Opening stock > 0 writes a 'stock_in' movement with note 'Opening stock'",
+        "Selling price is required; MRP, cost price, size, colour are optional",
+        "Product and variants are saved together; a failure saves nothing"
+      ],
+      "passes": false,
+      "notes": "Atomic multi-row write: use a SQL function (no transactions over Neon HTTP)"
+    },
+    {
+      "id": "P1-03",
+      "phase": 1,
+      "category": "products",
+      "description": "Product list",
+      "steps": [
+        "Lists active products with category and total stock across variants",
+        "Search by product name, SKU, size or colour",
+        "Filter by category",
+        "Usable on a phone (cards or a table that fits 360px)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-04",
+      "phase": 1,
+      "category": "products",
+      "description": "Edit product and variants",
+      "steps": [
+        "Edit name, category, description",
+        "Edit variant prices, size, colour, threshold (stock is NOT edited here)",
+        "Add a new variant to an existing product",
+        "Deactivate a product or variant instead of deleting it; inactive items are hidden from billing search"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-05",
+      "phase": 1,
+      "category": "stock",
+      "description": "Stock In",
+      "steps": [
+        "Pick or scan a variant, enter qty (> 0) and a note (supplier / bill no.)",
+        "stock_qty increases and a 'stock_in' movement is logged with the user",
+        "A hardware scanner (types code + Enter) selects the variant without clicking"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-06",
+      "phase": 1,
+      "category": "stock",
+      "description": "Adjust stock",
+      "steps": [
+        "Types: damage, return, adjustment; qty can be + or -",
+        "Reason is required",
+        "stock_qty and stock_movements are updated together atomically"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-07",
+      "phase": 1,
+      "category": "stock",
+      "description": "Stock history per variant",
+      "steps": [
+        "Shows every movement, newest first: date (Asia/Kolkata), type, qty change, note, bill no. link if any, user",
+        "Running balance matches current stock_qty"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-08",
+      "phase": 1,
+      "category": "labels",
+      "description": "Print barcode labels",
+      "steps": [
+        "Select variants and number of copies",
+        "Label shows shop name, product name, size/colour, price, CODE128 barcode",
+        "A4 65-up sheet (38.1 x 21.2 mm) and 50 x 25 mm thermal templates via CSS @page",
+        "Printed barcode scans back to the right variant with a hardware scanner"
+      ],
+      "passes": false,
+      "notes": "Last step needs the real scanner: ask the user to confirm"
+    },
+    {
+      "id": "P1-09",
+      "phase": 1,
+      "category": "settings",
+      "description": "Shop settings",
+      "steps": [
+        "Edit shop name, address, both phones, bill prefix, bill footer, WhatsApp template, default low-stock threshold",
+        "Logo upload to R2 (logo/...) and shown in Settings",
+        "Bill prefix change applies to the next bill only"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P1-10",
+      "phase": 1,
+      "category": "acceptance",
+      "description": "Phase 1 acceptance (PLAN.md)",
+      "steps": [
+        "Add a saree with 3 colours, print its labels, and stock shows correctly",
+        "Covered by an e2e test"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+
+    {
+      "id": "P2-01",
+      "phase": 2,
+      "category": "billing-math",
+      "description": "Billing calculation module",
+      "steps": [
+        "src/lib/billing/calc.ts implements PLAN.md section 5 in integer paise",
+        "Unit tests: % and ₹ item discounts, caps at gross, % and ₹ bill discount, cap at subtotal, round-off up and down, 'You saved' amount",
+        "Same module is used by the New Bill screen and the saveBill Server Action"
+      ],
+      "passes": false,
+      "notes": "Write the tests first"
+    },
+    {
+      "id": "P2-02",
+      "phase": 2,
+      "category": "billing",
+      "description": "Scan and search items into the cart",
+      "steps": [
+        "Scan box is focused on load and after each add",
+        "Hardware scan (code + Enter) adds the item; same item again does qty +1",
+        "Unknown barcode shows an 'Add product?' prompt",
+        "Search by name, SKU, size, colour",
+        "Camera scan button works on an Android phone over HTTPS"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P2-03",
+      "phase": 2,
+      "category": "billing",
+      "description": "Cart editing and manual items",
+      "steps": [
+        "Qty +/-, editable rate, item discount with ₹/% toggle, remove line",
+        "Manual item: free-text name, rate, qty, no stock tracking",
+        "Totals panel: sticky bottom on phone, right side on desktop, matches calc.ts"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P2-04",
+      "phase": 2,
+      "category": "billing",
+      "description": "Customer on the bill",
+      "steps": [
+        "Typing a known phone fills the name and shows last visit and total spent",
+        "New phone asks for a name",
+        "Walk-in option skips the customer",
+        "Phone input accepts +91, spaces, leading 0 and stores 10 digits"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P2-05",
+      "phase": 2,
+      "category": "billing",
+      "description": "Bill discount, payment mode and Save",
+      "steps": [
+        "Bill discount ₹/% toggle",
+        "Payment mode buttons: Cash / UPI / Card",
+        "Save Bill calls the saveBill Server Action, which recalculates with calc.ts and rejects mismatches",
+        "Success screen with Send on WhatsApp, Download PDF, Print, New Bill (PDF/WhatsApp/Print may be placeholders until Phase 3)",
+        "Negative stock after save shows a warning, not an error"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P2-06",
+      "phase": 2,
+      "category": "billing",
+      "description": "Keyboard shortcuts",
+      "steps": [
+        "F2 focuses scan, F4 focuses customer phone, F8 saves, Esc clears (with confirm if cart not empty)"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P2-07",
+      "phase": 2,
+      "category": "acceptance",
+      "description": "Phase 2 acceptance (PLAN.md)",
+      "steps": [
+        "Scanning 3 items + discounts + save decreases stock and totals match section 5 exactly",
+        "Automated test against a real database covers create_invoice and cancel_invoice",
+        "Covered by an e2e test"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+
+    {
+      "id": "P3-01",
+      "phase": 3,
+      "category": "pdf",
+      "description": "Bill PDF",
+      "steps": [
+        "A4 and 80 mm layouts per PLAN.md section 7",
+        "File name VGR-0001_CustomerName.pdf",
+        "Generated in the browser and uploaded to R2 bills/{yyyy}/{invoice_no}.pdf; pdf_key saved"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P3-02",
+      "phase": 3,
+      "category": "pdf",
+      "description": "Public bill link",
+      "steps": [
+        "/b/{share_token} streams the PDF from R2 without login",
+        "Unknown or cleared token returns 404",
+        "No other route is reachable without login"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P3-03",
+      "phase": 3,
+      "category": "whatsapp",
+      "description": "Send on WhatsApp (one-tap)",
+      "steps": [
+        "Android: Web Share API shares the PDF file",
+        "Desktop/fallback: wa.me/91XXXXXXXXXX with the Settings template filled in",
+        "whatsapp_sent_at is recorded"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P3-04",
+      "phase": 3,
+      "category": "print",
+      "description": "Print",
+      "steps": [
+        "Print A4 and 80 mm from the success screen and from bill history"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P3-05",
+      "phase": 3,
+      "category": "acceptance",
+      "description": "Phase 3 acceptance (PLAN.md)",
+      "steps": [
+        "Bill reaches a test WhatsApp number from both Android and laptop"
+      ],
+      "passes": false,
+      "notes": "Needs the user's devices: ask the user to confirm"
+    },
+
+    {
+      "id": "P4-01",
+      "phase": 4,
+      "category": "customers",
+      "description": "Customer list and profile",
+      "steps": [
+        "Search by name or phone",
+        "Profile shows details, total spent, number of bills, last visit, bill list with WhatsApp button"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P4-02",
+      "phase": 4,
+      "category": "bills",
+      "description": "Bill history",
+      "steps": [
+        "Filters: date range, customer, payment mode, status",
+        "Open a bill: re-download PDF, resend WhatsApp, reprint",
+        "Cancel with confirmation; stock is restored and the bill shows 'Cancelled'"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+
+    {
+      "id": "P5-01",
+      "phase": 5,
+      "category": "dashboard",
+      "description": "Dashboard cards and charts",
+      "steps": [
+        "Cards: today's sales, today's bills, this month's sales, average bill value (cancelled bills excluded)",
+        "Charts: 30-day sales line, payment split, sales by category",
+        "Date filter: Today / This week / This month / Custom, in Asia/Kolkata",
+        "Numbers come from SQL aggregates, not client-side sums"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P5-02",
+      "phase": 5,
+      "category": "dashboard",
+      "description": "Dashboard lists",
+      "steps": [
+        "Top 10 products (qty and ₹), low-stock items, negative-stock items ('fix stock'), top customers"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P5-03",
+      "phase": 5,
+      "category": "export",
+      "description": "CSV export and full backup",
+      "steps": [
+        "CSV: bills, items sold, stock list",
+        "Settings > Backup downloads all data as a zip",
+        "Export routes require login"
+      ],
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

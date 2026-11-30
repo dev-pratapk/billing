@@ -95,3 +95,24 @@ Run `pnpm preview` before every deploy: some bugs only show up in the Workers ru
 
 `getDb()` also accepts a local Postgres URL (`postgresql://user:pass@localhost:5432/db`) and then uses
 the `pg` driver. Handy offline; Neon is what runs in production.
+
+## Local test owner
+
+E2E tests log in as `owner@vgr.test` / `test-pass-123` by default (override with `E2E_EMAIL`,
+`E2E_PASSWORD`). Create it on your **dev** database only:
+`pnpm seed:owner owner@vgr.test "VGR Owner" 'test-pass-123'`.
+
+## Building with coding assistant
+
+| File | Purpose |
+|---|---|
+| `PROJECT.md` | Loaded every session: workflow, commands, conventions, gotchas. Keep under 200 lines |
+| `PLAN.md` | Product spec and phases (source of truth for *what* to build) |
+| `docs/features.json` | Every feature with test steps and `passes: true/false`. assistant only flips `passes` |
+| `docs/progress.md` | Session log, newest first. Read at the start of each session |
+| `docs/adr/` | Why key decisions were made |
+| `scripts/verify.sh` | Typecheck + lint + unit + e2e. Green = done |
+
+Typical session: start assistant in the repo → `/next-feature` → review its plan → let it build and
+verify → ask the `spec-reviewer` agent for a review → it commits and logs progress → `/clear` before
+the next feature. Personal notes go in `PROJECT.local.md` (git-ignored).

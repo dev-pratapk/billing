@@ -1,0 +1,16 @@
+# Architecture decisions
+
+Short records of decisions that are not obvious from the code: what we chose, what we rejected and why.
+Read the relevant ADR before changing the area it covers. To reverse a decision, add a new ADR that
+supersedes the old one; don't edit history.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-single-nextjs-app-on-cloudflare.md) | One Next.js app on Cloudflare Workers, no separate backend | Accepted |
+| [0002](0002-neon-http-and-sql-functions.md) | Neon HTTP driver; multi-step writes in SQL functions | Accepted |
+| [0003](0003-auth-better-auth-no-signup.md) | Better Auth, email/password, no public sign-up | Accepted |
+| [0004](0004-gapless-bill-numbers.md) | Gapless bill numbers from a counter row | Accepted |
+| [0005](0005-no-cache-components-simple-sw.md) | Cache Components off; small hand-written service worker | Accepted |
+| [0006](0006-bill-share-link.md) | Bill links via /b/{token}, not R2 presigned URLs | Accepted |
+
+Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

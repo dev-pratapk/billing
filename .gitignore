@@ -46,3 +46,10 @@ next-env.d.ts
 .wrangler
 .dev.vars
 !.dev.vars.example
+
+# Playwright
+/test-results/
+/playwright-report/
+
+# Personal coding assistant notes / settings
+PROJECT.local.md
