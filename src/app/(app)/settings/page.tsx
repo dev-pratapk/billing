@@ -42,6 +42,7 @@ export default async function SettingsPage() {
           <div className="flex flex-wrap items-end gap-2">
             <Button type="submit" variant="outline" className="h-12 text-base">Bills CSV</Button>
             <Button type="submit" variant="outline" className="h-12 text-base" formAction="/api/export/items">Items CSV</Button>
+            <Button type="submit" variant="outline" className="h-12 text-base" formAction="/api/export/returns">Returns CSV</Button>
           </div>
         </form>
         <div className="flex flex-wrap gap-3">

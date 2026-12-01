@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 6 review fixes: returns in money, stock and reports
+
+- Bug: cancelling a bill after a return put the returned stock back twice. `cancel_invoice` now
+  refuses bills with returns (migration 0006); the bill page hides Cancel and explains.
+- Dashboard: sales cards, 30-day line, payment split, categories, top products and top customers
+  are net of refunds, counted on the day the refund was given. Cards show "₹x refunded".
+  Negative-stock alert shows 5 rows, the rest behind "Show all", plus a link to stock in / adjust.
+- Customer list and profile "total spent" are net of refunds.
+- Exports: Returns CSV (/api/export/returns, button on Settings). Backup zip adds returns.csv and
+  return_items.csv.
+- ADR 0008 records these rules.
+- Verified: e2e/returns.spec.ts (refund, cancel refused, dashboard/customer/CSV/backup, window).
+
 ## 2026-12-01 · Phase 5: dashboard, exports, backup
 
 - Dashboard /dashboard: cards (today's sales and bills, this month, average bill), 30-day sales line,

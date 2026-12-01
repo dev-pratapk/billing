@@ -5,7 +5,7 @@ import { getDb, schema } from "@/db";
 import { istDayEnd, istDayStart } from "@/lib/billing/dates";
 import { toCsv } from "./csv";
 
-const { invoices, invoiceItems, customers, products, productVariants, categories, stockMovements, settings } = schema;
+const { invoices, invoiceItems, customers, products, productVariants, categories, stockMovements, settings, returns, returnItems } = schema;
 const IST = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -97,10 +97,40 @@ export async function stockCsv() {
   );
 }
 
+/** One row per returned item, by the day the refund was given (ADR 0008). */
+export async function returnsCsv(r: { start: Date; end: Date }) {
+  const rows = await getDb()
+    .select({
+      date: returns.createdAt,
+      invoiceNo: invoices.invoiceNo,
+      customerName: customers.name,
+      customerPhone: customers.phone,
+      itemName: invoiceItems.itemName,
+      sku: productVariants.sku,
+      qty: returnItems.qty,
+      refund: returnItems.refundAmount,
+      refundMode: returns.refundMode,
+      note: returns.note,
+    })
+    .from(returnItems)
+    .innerJoin(returns, eq(returns.id, returnItems.returnId))
+    .innerJoin(invoiceItems, eq(invoiceItems.id, returnItems.invoiceItemId))
+    .innerJoin(invoices, eq(invoices.id, returns.invoiceId))
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .leftJoin(productVariants, eq(productVariants.id, invoiceItems.variantId))
+    .where(and(gte(returns.createdAt, r.start), lte(returns.createdAt, r.end)))
+    .orderBy(asc(returns.createdAt));
+  return toCsv(
+    ["Return date (IST)", "Bill no", "Customer", "Phone", "Item", "SKU", "Qty", "Refund", "Refund mode", "Reason"],
+    rows.map((x) => [IST.format(x.date), x.invoiceNo, x.customerName ?? "", x.customerPhone ?? "", x.itemName, x.sku ?? "", x.qty, x.refund, x.refundMode, x.note ?? ""]),
+    [true, true, true, true, true, true, false, false, true, true],
+  );
+}
+
 /** Everything the shop owns, one CSV per table, zipped. No login secrets (those are not in these tables). */
 export async function backupZip(): Promise<Uint8Array> {
   const db = getDb();
-  const [cats, prods, vars, custs, invs, items, moves, sets] = await Promise.all([
+  const [cats, prods, vars, custs, invs, items, moves, sets, rets, retItems] = await Promise.all([
     db.select().from(categories).orderBy(asc(categories.name)),
     db.select().from(products).orderBy(asc(products.name)),
     db.select().from(productVariants).orderBy(asc(productVariants.sku)),
@@ -109,6 +139,8 @@ export async function backupZip(): Promise<Uint8Array> {
     db.select().from(invoiceItems).orderBy(asc(invoiceItems.id)),
     db.select().from(stockMovements).orderBy(asc(stockMovements.createdAt)),
     db.select().from(settings),
+    db.select().from(returns).orderBy(asc(returns.createdAt)),
+    db.select().from(returnItems).orderBy(asc(returnItems.id)),
   ]);
   const ts = (d: Date | null) => (d ? d.toISOString() : "");
   const files: Record<string, Uint8Array> = {
@@ -119,6 +151,7 @@ export async function backupZip(): Promise<Uint8Array> {
         "",
         "One CSV per table. Money is in rupees with 2 decimals. Dates are UTC ISO timestamps.",
         "Bills are never deleted: cancelled bills have status = cancelled.",
+        "Returns and their items are in returns.csv and return_items.csv; refunds are in rupees.",
         "Login passwords and sessions are not included.",
       ].join("\n"),
     ),
@@ -129,6 +162,8 @@ export async function backupZip(): Promise<Uint8Array> {
     "bills.csv": strToU8(toCsv(["id", "bill_no", "date", "customer_id", "subtotal", "bill_discount", "round_off", "grand_total", "payment", "status", "pdf_key"], invs.map((i) => [i.id, i.invoiceNo, ts(i.invoiceDate), i.customerId ?? "", i.subtotal, i.billDiscountAmount, i.roundOff, i.grandTotal, i.paymentMode, i.status, i.pdfKey ?? ""]))),
     "bill_items.csv": strToU8(toCsv(["id", "bill_id", "variant_id", "item", "mrp", "qty", "rate", "discount", "line_total"], items.map((i) => [i.id, i.invoiceId, i.variantId ?? "", i.itemName, i.mrp ?? "", i.qty, i.rate, i.discountAmount, i.lineTotal]))),
     "stock_movements.csv": strToU8(toCsv(["id", "variant_id", "type", "qty_change", "bill_id", "note", "created_at"], moves.map((m) => [m.id, m.variantId, m.type, m.qtyChange, m.refInvoiceId ?? "", m.note ?? "", ts(m.createdAt)]))),
+    "returns.csv": strToU8(toCsv(["id", "bill_id", "created_at", "refund_amount", "refund_mode", "note"], rets.map((r) => [r.id, r.invoiceId, ts(r.createdAt), r.refundAmount, r.refundMode, r.note ?? ""]))),
+    "return_items.csv": strToU8(toCsv(["id", "return_id", "bill_item_id", "qty", "refund_amount"], retItems.map((r) => [r.id, r.returnId, r.invoiceItemId, r.qty, r.refundAmount]))),
     "settings.csv": strToU8(toCsv(["shop_name", "address", "phone1", "phone2", "bill_prefix", "bill_footer", "low_stock_default"], sets.map((s) => [s.shopName ?? "", s.address ?? "", s.phone1 ?? "", s.phone2 ?? "", s.billPrefix, s.billFooter ?? "", s.lowStockDefault]))),
   };
   return zipSync(files, { level: 6 });

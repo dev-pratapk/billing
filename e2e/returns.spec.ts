@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
+import { unzipSync, strFromU8 } from "fflate";
 import { login } from "./helpers";
 
 // Phase 6 returns: a bill sold in the DB, returned through the bill page. Desktop project only.
@@ -15,6 +16,8 @@ test.describe("returns on a bill", () => {
   let userId: string;
   let variantId: string;
   let invoiceId: string;
+  let invoiceNo: string;
+  let customerId: string;
 
   test.beforeAll(async ({}, info) => {
     test.skip(info.project.name !== "desktop", "database fixture runs once");
@@ -32,8 +35,9 @@ test.describe("returns on a bill", () => {
     variantId = v.rows[0].id;
     await pool.query(`update product_variants set barcode = sku where id = $1`, [variantId]);
 
+    const phone = `9${String(Date.now()).slice(-9)}`;
     const payload = {
-      customer: null,
+      customer: { phone, name: `Return Cust ${uniq()}` },
       subtotal: "200.00",
       bill_discount_type: null,
       bill_discount_value: "0",
@@ -55,11 +59,14 @@ test.describe("returns on a bill", () => {
         },
       ],
     };
-    const r = await pool.query<{ result: { id: string } }>(`select create_invoice($1::jsonb, $2) as result`, [
-      JSON.stringify(payload),
-      userId,
-    ]);
+    const r = await pool.query<{ result: { id: string; invoice_no: string } }>(
+      `select create_invoice($1::jsonb, $2) as result`,
+      [JSON.stringify(payload), userId],
+    );
     invoiceId = r.rows[0].result.id;
+    invoiceNo = r.rows[0].result.invoice_no;
+    customerId = (await pool.query<{ customer_id: string }>(`select customer_id from invoices where id = $1`, [invoiceId])).rows[0]
+      .customer_id;
   });
 
   test.afterAll(async () => {
@@ -84,6 +91,45 @@ test.describe("returns on a bill", () => {
     await expect(page.getByText(/Return recorded/)).toBeVisible();
     await expect(page.getByText(/Refund ₹100\.00 · CASH/)).toBeVisible();
     expect(await stock()).toBe(4);
+  });
+
+  test("a bill with returns cannot be cancelled", async ({ page }) => {
+    await login(page);
+    await page.goto(`/bills/${invoiceId}`);
+    await expect(page.getByText("This bill has returns, so it can't be cancelled.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancel this bill" })).toHaveCount(0);
+    // The database refuses it too, and nothing changes
+    await expect(pool.query(`select cancel_invoice($1, $2)`, [invoiceId, userId])).rejects.toThrow(/has returns/);
+    const st = await pool.query<{ status: string }>(`select status from invoices where id = $1`, [invoiceId]);
+    expect(st.rows[0].status).toBe("paid");
+    expect(await stock()).toBe(4);
+  });
+
+  test("refunds show on the dashboard, the customer, the returns CSV and the backup", async ({ page }) => {
+    await login(page);
+
+    // Dashboard: today's sales card says how much was refunded
+    await page.goto("/dashboard");
+    const todayCard = page.locator("section[aria-label='Key numbers'] > div", { hasText: "Today's sales" });
+    await expect(todayCard).toContainText("refunded");
+
+    // Customer: ₹200 bill, ₹100 refunded → ₹100 spent
+    await page.goto(`/customers/${customerId}`);
+    await expect(page.locator("div", { hasText: /^Total spent/ }).first()).toContainText("₹100.00");
+
+    // Returns CSV lists this bill
+    const csv = await page.request.get("/api/export/returns");
+    expect(csv.status()).toBe(200);
+    const text = await csv.text();
+    expect(text).toContain(invoiceNo);
+    expect(text).toContain("Return test item");
+
+    // Backup zip has returns.csv and return_items.csv with this return
+    const zip = await page.request.get("/api/export/backup");
+    const files = unzipSync(new Uint8Array(await zip.body()));
+    expect(Object.keys(files)).toEqual(expect.arrayContaining(["returns.csv", "return_items.csv"]));
+    expect(strFromU8(files["returns.csv"])).toContain(invoiceId);
+    expect(strFromU8(files["return_items.csv"]).trim().split("\n").length).toBeGreaterThan(1);
   });
 
   test("a return past the window is refused", async ({ page }) => {

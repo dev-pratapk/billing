@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,11 +68,13 @@ export default async function DashboardPage({
     stockAlerts(),
   ]);
 
+  const withRefunds = (text: string, refunds: string) =>
+    Number(refunds) > 0 ? `${text} · ${rupees(refunds)} refunded` : text;
   const paymentLabel = (m: string) => ({ cash: "Cash", upi: "UPI", card: "Card", mixed: "Mixed" })[m] ?? m;
 
   return (
     <>
-      <PageHeader title="Dashboard" description="Sales and stock at a glance. Paid bills only." />
+      <PageHeader title="Dashboard" description="Sales and stock at a glance. Paid bills only; refunds are taken off on the day they were given." />
 
       <form className="mb-6 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap" role="search" aria-label="Date range">
         <div className="col-span-2 flex flex-wrap gap-2" role="group" aria-label="Quick range">
@@ -104,9 +107,9 @@ export default async function DashboardPage({
       </form>
 
       <section aria-label="Key numbers" className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="Today's sales" value={rupees(todaySum.sales)} sub={`${todaySum.bills} bill${todaySum.bills === 1 ? "" : "s"} today`} />
+        <Card title="Today's sales" value={rupees(todaySum.sales)} sub={withRefunds(`${todaySum.bills} bill${todaySum.bills === 1 ? "" : "s"} today`, todaySum.refunds)} />
         <Card title="Today's bills" value={String(todaySum.bills)} sub={`average ${rupees(todaySum.average)}`} />
-        <Card title="This month's sales" value={rupees(monthSum.sales)} sub={`${monthSum.bills} bills so far`} />
+        <Card title="This month's sales" value={rupees(monthSum.sales)} sub={withRefunds(`${monthSum.bills} bills so far`, monthSum.refunds)} />
         <Card title="Average bill" value={rupees(periodSum.average)} sub={`${label}: ${periodSum.bills} bills, ${rupees(periodSum.sales)}`} />
       </section>
 
@@ -114,10 +117,21 @@ export default async function DashboardPage({
         <div role="alert" className="mb-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
           <p className="font-medium">Fix stock: {stock.negative.length} item{stock.negative.length === 1 ? " is" : "s are"} below zero.</p>
           <ul className="mt-2 text-sm">
-            {stock.negative.map((n) => (
+            {stock.negative.slice(0, 5).map((n) => (
               <li key={n.sku}>{n.name} {n.color ?? ""} {n.size ?? ""} · <span className="font-mono">{n.sku}</span> · {n.stock} pcs</li>
             ))}
           </ul>
+          {stock.negative.length > 5 && (
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer font-medium">Show all {stock.negative.length}</summary>
+              <ul className="mt-2">
+                {stock.negative.slice(5).map((n) => (
+                  <li key={n.sku}>{n.name} {n.color ?? ""} {n.size ?? ""} · <span className="font-mono">{n.sku}</span> · {n.stock} pcs</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <Link href="/products/stock" className="mt-3 inline-flex h-12 items-center rounded-lg border bg-background px-4 text-base hover:bg-muted">Go to stock in / adjust</Link>
         </div>
       )}
 

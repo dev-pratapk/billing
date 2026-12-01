@@ -85,6 +85,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             customerPhone={doc.customer?.phone ?? null}
             hasPdf={Boolean(doc.pdfKey)}
             shareToken={doc.shareToken}
+            hasReturns={(returns?.history.length ?? 0) > 0}
           />
         </aside>
       </div>

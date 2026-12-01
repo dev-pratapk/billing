@@ -1,9 +1,13 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, sum, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, max, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { istDayEnd, istDayStart } from "./dates";
 
 const { customers, invoices, invoiceItems } = schema;
+
+/** All refunds ever given on this customer's bills (ADR 0008: "total spent" is net of refunds). */
+const refundsFor = (customerId: SQL) =>
+  sql`coalesce((select sum(r.refund_amount) from returns r join invoices ri on ri.id = r.invoice_id where ri.customer_id = ${customerId}), 0)`;
 
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -16,7 +20,7 @@ export type CustomerRow = {
   lastVisit: Date | null;
 };
 
-/** Customers with their paid-bill totals. Cancelled bills are not counted. */
+/** Customers with their paid-bill totals, net of refunds. Cancelled bills are not counted. */
 export async function listCustomers(q: string): Promise<CustomerRow[]> {
   const term = q.trim();
   const rows = await getDb()
@@ -25,7 +29,7 @@ export async function listCustomers(q: string): Promise<CustomerRow[]> {
       name: customers.name,
       phone: customers.phone,
       billCount: count(invoices.id),
-      totalSpent: sum(invoices.grandTotal),
+      totalSpent: sql<string>`coalesce(sum(${invoices.grandTotal}), 0) - ${refundsFor(sql`${customers.id}`)}`,
       lastVisit: max(invoices.invoiceDate),
     })
     .from(customers)
@@ -53,7 +57,11 @@ export async function getCustomerProfile(id: string) {
   const [c] = await db.select().from(customers).where(eq(customers.id, id)).limit(1);
   if (!c) return null;
   const [agg] = await db
-    .select({ billCount: count(invoices.id), totalSpent: sum(invoices.grandTotal), lastVisit: max(invoices.invoiceDate) })
+    .select({
+      billCount: count(invoices.id),
+      totalSpent: sql<string>`coalesce(sum(${invoices.grandTotal}), 0) - ${refundsFor(sql`${id}::uuid`)}`,
+      lastVisit: max(invoices.invoiceDate),
+    })
     .from(invoices)
     .where(and(eq(invoices.customerId, id), eq(invoices.status, "paid")));
   return {

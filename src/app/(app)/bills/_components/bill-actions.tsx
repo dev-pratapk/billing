@@ -24,6 +24,8 @@ type Props = {
   customerPhone: string | null;
   hasPdf: boolean;
   shareToken: string | null;
+  /** A bill with returns cannot be cancelled (ADR 0008). */
+  hasReturns?: boolean;
 };
 
 export function BillActions(p: Props) {
@@ -115,7 +117,7 @@ export function BillActions(p: Props) {
           Bill link: <a href={`/b/${p.shareToken}`} target="_blank" rel="noreferrer" className="underline">/b/{p.shareToken}</a>
         </p>
       )}
-      {paid && (
+      {paid && !p.hasReturns && (
         <div className="border-t pt-4">
           <Button variant="destructive" className="h-12 w-full text-base sm:w-auto" disabled={busy} onClick={cancel}>
             Cancel this bill
@@ -124,6 +126,11 @@ export function BillActions(p: Props) {
             The bill is kept and marked cancelled, and stock is put back. <Link href="/bills" className="underline">Back to bills</Link>
           </p>
         </div>
+      )}
+      {paid && p.hasReturns && (
+        <p className="border-t pt-4 text-sm text-muted-foreground">
+          This bill has returns, so it can&apos;t be cancelled. Record a return for the other items instead.
+        </p>
       )}
     </section>
   );
