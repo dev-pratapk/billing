@@ -174,6 +174,8 @@ export type StockVariant = {
   size: string | null;
   color: string | null;
   stockQty: number;
+  /** What a scanner reads: the maker's barcode, or the VGR code. */
+  barcode: string;
 };
 
 /** Finds selling variants by SKU/barcode, name, size or colour. Used by the Stock screen. */
@@ -190,6 +192,7 @@ export async function findVariantsForStock(q: string): Promise<StockVariant[]> {
         size: v.size,
         color: v.color,
         stockQty: v.stockQty,
+        barcode: v.barcode,
       })),
     )
     .slice(0, 30);

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { callSql, dbErrorMessage } from "@/db";
 import { findVariantsForStock } from "@/lib/products/queries";
-import { requireUserOrThrow } from "@/lib/session";
+import { requireOwnerOrThrow, requireUserOrThrow } from "@/lib/session";
 import type { ActionResult } from "../actions";
 
 const changeInput = z.object({
@@ -67,4 +67,40 @@ export async function changeStock(input: {
 export async function searchStockVariants(q: string) {
   await requireUserOrThrow();
   return findVariantsForStock(q);
+}
+
+const countInput = z.object({
+  note: z.string().trim().max(100, "Keep the note under 100 characters.").optional().default(""),
+  items: z
+    .array(z.object({ variantId: z.uuid(), counted: z.number().int().min(0, "Counted can't be below 0.").max(999_999) }))
+    .min(1, "Count at least one item.")
+    .max(2000, "Up to 2000 items per count. Apply this part first."),
+});
+
+/** Sets each counted item's stock to the counted number (one apply_stock_count call). Owner only. */
+export async function applyStockCount(input: unknown): Promise<ActionResult<{ changed: number; same: number }>> {
+  const user = await requireOwnerOrThrow();
+  const parsed = countInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the count." };
+  try {
+    const [row] = await callSql<{ r: { changed: number; same: number } }>(
+      sql`select apply_stock_count(${JSON.stringify(parsed.data)}::jsonb, ${user.id}) as r`,
+    );
+    revalidatePath("/products");
+    revalidatePath("/products/stock");
+    return { ok: true, ...row.r };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
+}
+
+/** Fresh system quantities for items already on a count (they may have sold since). */
+export async function currentStock(variantIds: string[]): Promise<Record<string, number>> {
+  await requireOwnerOrThrow();
+  const ids = z.array(z.uuid()).max(2000).safeParse(variantIds);
+  if (!ids.success || ids.data.length === 0) return {};
+  const rows = await callSql<{ id: string; qty: number }>(
+    sql`select id, stock_qty as qty from product_variants where id in (${sql.join(ids.data.map((v) => sql`${v}::uuid`), sql`, `)})`,
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, r.qty]));
 }

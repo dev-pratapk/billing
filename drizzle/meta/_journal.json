@@ -106,6 +106,20 @@
       "when": 1796133859262,
       "tag": "0014_product_barcodes_import",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796135226230,
+      "tag": "0015_purchases",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796135231971,
+      "tag": "0016_purchase_and_count_functions",
+      "breakpoints": true
     }
   ]
 }

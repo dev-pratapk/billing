@@ -45,7 +45,8 @@ export function StockForm() {
     startSearch(async () => {
       const found = await searchStockVariants(query);
       // A scanner sends the exact barcode: pick it straight away.
-      const exact = found.find((f) => f.sku.toUpperCase() === query.trim().toUpperCase());
+      const code = query.trim().toUpperCase();
+      const exact = found.find((f) => f.sku.toUpperCase() === code || f.barcode.toUpperCase() === code);
       if (exact && found.length === 1) {
         setSelected(exact);
         setResults(null);

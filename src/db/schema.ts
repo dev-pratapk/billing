@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   type AnyPgColumn,
   index,
   integer,
@@ -244,6 +245,8 @@ export const stockMovements = pgTable(
     type: text("type").notNull(),
     qtyChange: integer("qty_change").notNull(),
     refInvoiceId: uuid("ref_invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    /** Stock in from a purchase entry. */
+    refPurchaseId: uuid("ref_purchase_id").references((): AnyPgColumn => purchases.id, { onDelete: "set null" }),
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
@@ -344,3 +347,38 @@ export const voidBillNumbers = pgTable("void_bill_numbers", {
   voidedAt: timestamp("voided_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+
+/** A supplier delivery entered from the supplier's bill (Phase 8, ADR 0016). Never deleted. */
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    supplier: text("supplier").notNull(),
+    billNo: text("bill_no"),
+    billDate: date("bill_date").notNull(),
+    total: money("total").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [index("purchases_date_idx").on(t.billDate)],
+);
+
+export const purchaseItems = pgTable(
+  "purchase_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "restrict" }),
+    qty: integer("qty").notNull(),
+    cost: money("cost").notNull(),
+  },
+  (t) => [
+    check("purchase_items_qty_positive", sql`${t.qty} > 0`),
+    index("purchase_items_purchase_idx").on(t.purchaseId),
+  ],
+);
