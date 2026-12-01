@@ -14,5 +14,6 @@ supersedes the old one; don't edit history.
 | [0006](0006-bill-share-link.md) | Bill links via /b/{token}, not R2 presigned URLs | Accepted |
 | [0007](0007-offline-billing.md) | Offline billing on the laptop: block-reserved numbers, idempotent sync | Accepted in principle |
 | [0008](0008-returns-accounting.md) | Returns: paid-share refunds, no cancel after a return, refunds count on their own day | Accepted |
+| [0009](0009-lists-paging-and-app-states.md) | Paged lists, newest-first products, loading / error / not-found pages | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

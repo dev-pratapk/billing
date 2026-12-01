@@ -5,24 +5,29 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { istToday } from "@/lib/billing/dates";
-import { itemCounts, listBills } from "@/lib/billing/history";
+import { Pager } from "@/components/pager";
+import { countBills, itemCounts, listBills } from "@/lib/billing/history";
+import { pageInfo, parsePage } from "@/lib/paging";
 import { formatPaise } from "@/lib/billing/money";
 
 export const metadata: Metadata = { title: "Bills" };
 
 const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PAGE_SIZE = 50;
 
 export default async function BillsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; pay?: string; status?: string; q?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; pay?: string; status?: string; q?: string; page?: string }>;
 }) {
   const sp = await searchParams;
   const from = sp.from && DATE.test(sp.from) ? sp.from : "";
   const to = sp.to && DATE.test(sp.to) ? sp.to : "";
   const filters = { from, to, paymentMode: sp.pay ?? "", status: sp.status ?? "", q: sp.q ?? "" };
-  const bills = await listBills(filters);
+  const total = await countBills(filters);
+  const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
+  const bills = await listBills(filters, { limit: PAGE_SIZE, offset: info.offset });
   const counts = await itemCounts(bills.map((b) => b.id));
   const today = istToday();
 
@@ -57,8 +62,8 @@ export default async function BillsPage({
           </select>
         </label>
         <label className="space-y-1 text-sm lg:col-span-1">
-          <span className="font-medium">Name, phone or bill no.</span>
-          <Input name="q" defaultValue={filters.q} className="h-12 text-base" />
+          <span className="font-medium">Search</span>
+          <Input name="q" defaultValue={filters.q} placeholder="Name, phone, bill no." className="h-12 text-base" />
         </label>
         <div className="flex items-end gap-2">
           <Button type="submit" className="h-12 flex-1 text-base">Show</Button>
@@ -90,7 +95,13 @@ export default async function BillsPage({
           ))}
         </ul>
       )}
-      {bills.length === 200 && <p className="mt-3 text-sm text-muted-foreground">Showing the first 200. Narrow the dates to see more.</p>}
+      <Pager
+        info={info}
+        total={total}
+        path="/bills"
+        params={{ from, to, pay: filters.paymentMode, status: filters.status, q: filters.q }}
+        noun="bills"
+      />
     </>
   );
 }

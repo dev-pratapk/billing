@@ -5,6 +5,18 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Paged lists and app states (ADR 0009)
+
+- Products (24 a page, newest first or A–Z, live search), bills and customers (50 a page) and a
+  customer's bills are paged with "Showing x–y of n" and Previous / Next. Filters stay in the URL.
+  The 200-row limit on bills and customers is gone.
+- Label picker searches on the server and keeps picks across searches. Product page has
+  "Print labels" (one label per piece in stock) and "Stock in / adjust" links.
+- "Stock" button renamed "Stock in / adjust". Mobile product search box is full height again.
+- Bills filter: one "Search" box with a placeholder instead of a long wrapping label.
+- New: loading placeholders, error page with Try again, friendly not-found pages, global error.
+- Tests: paging unit tests; e2e for bills/customers/products paging, label picker, not-found.
+
 ## 2026-12-01 · Phase 6 review fixes: returns in money, stock and reports
 
 - Bug: cancelling a bill after a return put the returned stock back twice. `cancel_invoice` now

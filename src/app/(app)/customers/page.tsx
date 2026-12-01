@@ -3,16 +3,23 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
-import { listCustomers } from "@/lib/billing/history";
+import { Pager } from "@/components/pager";
+import { countCustomers, listCustomers } from "@/lib/billing/history";
+import { pageInfo, parsePage } from "@/lib/paging";
 import { formatPaise } from "@/lib/billing/money";
 
 export const metadata: Metadata = { title: "Customers" };
 
+const PAGE_SIZE = 50;
+
 const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = "" } = await searchParams;
-  const customers = await listCustomers(q);
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const sp = await searchParams;
+  const q = sp.q ?? "";
+  const total = await countCustomers(q);
+  const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
+  const customers = await listCustomers(q, { limit: PAGE_SIZE, offset: info.offset });
 
   return (
     <>
@@ -44,6 +51,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       )}
+      <Pager info={info} total={total} path="/customers" params={{ q }} noun="customers" />
     </>
   );
 }

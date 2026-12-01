@@ -29,7 +29,7 @@ export function Sidebar({ userName }: { userName: string }) {
         <p className="text-lg font-semibold text-primary">VGR Boutique</p>
         <p className="text-sm text-muted-foreground">Billing & Stock</p>
       </div>
-      <nav className="flex-1 p-3 space-y-1">
+      <nav aria-label="Main" className="flex-1 p-3 space-y-1">
         {navItems.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
@@ -81,7 +81,7 @@ export function MobileTopBar() {
 export function BottomNav() {
   const pathname = usePathname();
   return (
-    <nav className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
       <ul className="grid grid-cols-5">
         {navItems
           .filter((i) => i.mobile)

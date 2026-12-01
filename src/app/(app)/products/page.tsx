@@ -3,26 +3,33 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
-import { listCategories, listProducts } from "@/lib/products/queries";
+import { Pager } from "@/components/pager";
+import { countProducts, listCategories, listProducts } from "@/lib/products/queries";
+import { pageInfo, parsePage } from "@/lib/paging";
+import { ProductFilters } from "./_components/product-filters";
 import { getShopSettings } from "@/lib/shop/settings";
 
 export const metadata: Metadata = { title: "Products" };
+
+const PAGE_SIZE = 24;
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string }>;
 }) {
-  const { q = "", category = "" } = await searchParams;
-  const [products, categories, shop] = await Promise.all([
-    listProducts({ q, categoryId: category || undefined }),
-    listCategories(),
-    getShopSettings(),
-  ]);
+  const sp = await searchParams;
+  const q = sp.q ?? "";
+  const category = sp.category ?? "";
+  const sort = sp.sort === "name" ? "name" : "";
+  const filter = { q, categoryId: category || undefined };
+  const [total, categories, shop] = await Promise.all([countProducts(filter), listCategories(), getShopSettings()]);
+  const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
+  // Newest first by default, so a product just saved is at the top of page 1
+  const products = await listProducts({ ...filter, order: sort === "name" ? "name" : "newest", limit: PAGE_SIZE, offset: info.offset });
   const DEFAULT_LOW_STOCK = shop.lowStockDefault;
 
   return (
@@ -30,30 +37,10 @@ export default async function ProductsPage({
       <PageHeader title="Products" description="Everything you sell, with stock per size and colour." />
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-        <form className="flex flex-1 flex-col gap-3 sm:flex-row" role="search">
-          <Input
-            name="q"
-            defaultValue={q}
-            placeholder="Search name, barcode, size or colour"
-            aria-label="Search products"
-            className="h-12 flex-1 text-base"
-          />
-          <select
-            name="category"
-            defaultValue={category}
-            aria-label="Filter by category"
-            className="h-12 rounded-lg border bg-background px-3 text-base"
-          >
-            <option value="">All categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          <Button type="submit" variant="outline" className="h-12 px-5 text-base">Search</Button>
-        </form>
+        <ProductFilters q={q} category={category} sort={sort} categories={categories} />
         <div className="flex gap-3 sm:shrink-0">
           <Link href="/products/stock" className="flex-1 sm:flex-none">
-            <Button variant="outline" className="h-12 w-full px-5 text-base">Stock</Button>
+            <Button variant="outline" className="h-12 w-full px-5 text-base">Stock in / adjust</Button>
           </Link>
           <Link href="/products/new" className="flex-1 sm:flex-none">
             <Button className="h-12 w-full px-5 text-base">
@@ -138,6 +125,7 @@ export default async function ProductsPage({
           })}
         </ul>
       )}
+      <Pager info={info} total={total} path="/products" params={{ q, category, sort }} noun="products" />
     </>
   );
 }

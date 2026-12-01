@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 
 const { categories, products, productVariants } = schema;
@@ -29,13 +29,23 @@ export type ProductListRow = {
   }[];
 };
 
-export async function listProducts(opts: { q?: string; categoryId?: string }): Promise<ProductListRow[]> {
-  const db = getDb();
+export type ProductListOptions = {
+  q?: string;
+  categoryId?: string;
+  /** Only these products (e.g. a deep link to print one product's labels). */
+  ids?: string[];
+  /** "name" (A–Z, default) or "newest" first. */
+  order?: "name" | "newest";
+  limit?: number;
+  offset?: number;
+};
+
+/** WHERE conditions shared by listProducts and countProducts. Only active products. */
+function productFilters(opts: ProductListOptions) {
   const q = opts.q?.trim() ?? "";
   const filters = [eq(products.isActive, true)];
-
   if (opts.categoryId) filters.push(eq(products.categoryId, opts.categoryId));
-
+  if (opts.ids) filters.push(inArray(products.id, opts.ids.length ? opts.ids : ["00000000-0000-0000-0000-000000000000"]));
   if (q) {
     const p = likePattern(q);
     // Matches the product name, or any variant's SKU/barcode, size or colour.
@@ -50,13 +60,30 @@ export async function listProducts(opts: { q?: string; categoryId?: string }): P
       )!,
     );
   }
+  return and(...filters);
+}
 
-  const found = await db
+/** How many products match (for "Showing 1–24 of 312" and the page links). */
+export async function countProducts(opts: ProductListOptions): Promise<number> {
+  const [row] = await getDb()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(productFilters(opts));
+  return Number(row?.n ?? 0);
+}
+
+export async function listProducts(opts: ProductListOptions): Promise<ProductListRow[]> {
+  const db = getDb();
+  let query = db
     .select({ id: products.id, name: products.name, categoryName: categories.name })
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(and(...filters))
-    .orderBy(asc(products.name));
+    .where(productFilters(opts))
+    .orderBy(...(opts.order === "newest" ? [desc(products.createdAt), asc(products.name)] : [asc(products.name)]))
+    .$dynamic();
+  if (opts.limit !== undefined) query = query.limit(opts.limit);
+  if (opts.offset) query = query.offset(opts.offset);
+  const found = await query;
 
   if (found.length === 0) return [];
 
@@ -144,7 +171,7 @@ export type StockVariant = {
 export async function findVariantsForStock(q: string): Promise<StockVariant[]> {
   const term = q.trim();
   if (!term) return [];
-  const rows = await listProducts({ q: term });
+  const rows = await listProducts({ q: term, limit: 30 });
   return rows
     .flatMap((p) =>
       p.variants.map((v) => ({

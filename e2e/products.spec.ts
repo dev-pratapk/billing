@@ -80,25 +80,41 @@ test.describe("P1-03 product list", () => {
     const card = page.locator("ul.grid > li", { hasText: name });
     const barcode = (await card.locator("p.font-mono").first().innerText()).trim();
 
+    // The list updates as you type (no Search button); the URL keeps the filter
     await page.getByLabel("Search products").fill(name.slice(0, 12));
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/[?&]q=/);
     await expect(page.locator("ul.grid > li", { hasText: name })).toBeVisible();
 
     await page.getByLabel("Search products").fill(barcode);
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(new RegExp(`q=${barcode}`));
     await expect(page.locator("ul.grid > li", { hasText: name })).toBeVisible();
 
     // Category filter: shown under its own category, hidden under another
-    await page.goto("/products?category=");
+    await page.goto("/products");
     await page.getByLabel("Filter by category").selectOption({ label: "Scrunchie" });
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/category=/);
     await expect(page.locator("ul.grid > li", { hasText: name })).toBeVisible();
     await page.getByLabel("Filter by category").selectOption({ label: "Saree" });
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
     await expect(page.locator("ul.grid > li", { hasText: name })).toHaveCount(0);
 
     await page.getByLabel("Search products").fill("no-such-thing-xyz");
-    await page.getByRole("search").getByRole("button", { name: "Search" }).click();
     await expect(page.getByText("No products match")).toBeVisible();
+  });
+});
+
+test.describe("product list pages", () => {
+  test("shows 24 at a time with Previous / Next that keep the filters", async ({ page }) => {
+    await login(page);
+    await page.goto("/products");
+    const summary = page.getByText(/^Showing \d+–\d+ of [\d,]+ products$/);
+    await expect(summary).toBeVisible();
+    const total = Number((await summary.innerText()).match(/of ([\d,]+)/)![1].replace(/,/g, ""));
+    await expect(page.getByRole("main").locator("ul.grid > li")).toHaveCount(Math.min(24, total));
+    if (total <= 24) return;
+    await page.getByRole("link", { name: "Next" }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.getByText(new RegExp(`^Showing 25–${Math.min(48, total)} of`))).toBeVisible();
+    await page.getByRole("link", { name: "Previous" }).click();
+    await expect(page).not.toHaveURL(/page=/);
   });
 });

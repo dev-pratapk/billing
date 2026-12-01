@@ -13,7 +13,7 @@ export async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "New Bill" })).toBeVisible();
 }
 
-/** The visible nav: sidebar on desktop, bottom bar on mobile. */
+/** The visible main nav: sidebar on desktop, bottom bar on mobile (not the list pagers). */
 export function nav(page: Page) {
-  return page.locator("nav:visible").first();
+  return page.locator("nav[aria-label='Main']:visible").first();
 }

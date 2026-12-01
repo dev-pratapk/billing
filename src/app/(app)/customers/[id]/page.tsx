@@ -4,20 +4,33 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
-import { getCustomerProfile, itemCounts, listBills } from "@/lib/billing/history";
+import { Pager } from "@/components/pager";
+import { countBills, getCustomerProfile, itemCounts, listBills } from "@/lib/billing/history";
+import { pageInfo, parsePage } from "@/lib/paging";
 import { formatPaise } from "@/lib/billing/money";
 
 export const metadata: Metadata = { title: "Customer" };
 
+const PAGE_SIZE = 50;
+
 const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CustomerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string }>;
+}) {
   const { id } = await params;
+  const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const c = await getCustomerProfile(id);
   if (!c) notFound();
-  const bills = await listBills({ customerId: id });
+  const total = await countBills({ customerId: id });
+  const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
+  const bills = await listBills({ customerId: id }, { limit: PAGE_SIZE, offset: info.offset });
   const counts = await itemCounts(bills.map((b) => b.id));
 
   return (
@@ -67,6 +80,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           ))}
         </ul>
       )}
+      <Pager info={info} total={total} path={`/customers/${id}`} params={{}} noun="bills" />
     </>
   );
 }

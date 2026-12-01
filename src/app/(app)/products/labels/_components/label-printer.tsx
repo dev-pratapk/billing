@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { X } from "lucide-react";
+import { searchLabelItems } from "../actions";
 import JsBarcode from "jsbarcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +16,12 @@ export type LabelProduct = {
     size: string | null;
     color: string | null;
     sellingPrice: string;
+    stockQty: number;
   }[];
 };
+
+type Variant = LabelProduct["variants"][number];
+type Picked = { product: { id: string; name: string }; variant: Variant };
 
 type Template = "a4" | "thermal";
 
@@ -56,21 +62,46 @@ const PRINT_CSS: Record<Template, string> = {
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
-export function LabelPrinter({ products, shopName }: { products: LabelProduct[]; shopName: string }) {
+export function LabelPrinter({
+  initial,
+  preselect,
+  shopName,
+}: {
+  initial: LabelProduct[];
+  preselect: Record<string, number>;
+  shopName: string;
+}) {
   const [template, setTemplate] = useState<Template>("a4");
-  const [copies, setCopies] = useState<Record<string, number>>({});
+  const [results, setResults] = useState(initial);
   const [query, setQuery] = useState("");
-
-  const selected = useMemo(() => {
-    const out: { product: LabelProduct; variant: LabelProduct["variants"][number]; copies: number }[] = [];
-    for (const p of products) {
-      for (const v of p.variants) {
-        const n = copies[v.id] ?? 0;
-        if (n > 0) out.push({ product: p, variant: v, copies: n });
-      }
-    }
+  const [searching, startSearch] = useTransition();
+  // Everything picked so far, kept across searches (keyed by variant id)
+  const [picked, setPicked] = useState<Record<string, Picked>>(() => {
+    const out: Record<string, Picked> = {};
+    for (const p of initial) for (const v of p.variants) if (preselect[v.id]) out[v.id] = { product: { id: p.id, name: p.name }, variant: v };
     return out;
-  }, [copies, products]);
+  });
+  const [copies, setCopies] = useState<Record<string, number>>(preselect);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const t = setTimeout(() => {
+      startSearch(async () => setResults(await searchLabelItems(query)));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const selected = useMemo(
+    () =>
+      Object.entries(copies)
+        .filter(([id, n]) => n > 0 && picked[id])
+        .map(([id, n]) => ({ product: picked[id].product, variant: picked[id].variant, copies: n })),
+    [copies, picked],
+  );
 
   const labels = useMemo(
     () =>
@@ -91,16 +122,9 @@ export function LabelPrinter({ products, shopName }: { products: LabelProduct[];
     labels.slice(i * perPage, (i + 1) * perPage),
   );
 
-  const q = query.trim().toLowerCase();
-  const visible = products.filter(
-    (p) =>
-      !q ||
-      p.name.toLowerCase().includes(q) ||
-      p.variants.some((v) => v.sku.toLowerCase().includes(q)),
-  );
-
-  function setCopy(id: string, n: number) {
-    setCopies((c) => ({ ...c, [id]: Math.max(0, Math.min(500, n)) }));
+  function setCopy(product: { id: string; name: string }, variant: Variant, n: number) {
+    setPicked((p) => (p[variant.id] ? p : { ...p, [variant.id]: { product, variant } }));
+    setCopies((c) => ({ ...c, [variant.id]: Math.max(0, Math.min(500, n)) }));
   }
 
   return (
@@ -130,12 +154,38 @@ export function LabelPrinter({ products, shopName }: { products: LabelProduct[];
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Name or barcode"
               className="h-12 text-base"
+              aria-busy={searching}
             />
+            <p className="text-sm text-muted-foreground">{query.trim() ? "Matching items" : "Newest items. Type to find others."}</p>
           </div>
         </div>
 
+        {selected.length > 0 && (
+          <section aria-label="Picked for printing" className="rounded-xl border bg-muted/40 p-3">
+            <h2 className="mb-2 text-base font-semibold">Picked ({selected.length})</h2>
+            <ul className="flex flex-wrap gap-2">
+              {selected.map(({ product, variant, copies: n }) => (
+                <li key={variant.id} className="inline-flex items-center gap-1 rounded-full border bg-background py-1 pl-3 pr-1 text-sm">
+                  <span>{product.name} {[variant.color, variant.size].filter(Boolean).join(" · ")} × {n}</span>
+                  <button
+                    type="button"
+                    className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted"
+                    aria-label={`Remove ${variant.sku}`}
+                    onClick={() => setCopies((c) => ({ ...c, [variant.id]: 0 }))}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {results.length === 0 && (
+          <p className="rounded-xl border border-dashed p-6 text-center text-muted-foreground">No items match.</p>
+        )}
         <ul className="divide-y rounded-xl border">
-          {visible.map((p) =>
+          {results.map((p) =>
             p.variants.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
@@ -150,14 +200,14 @@ export function LabelPrinter({ products, shopName }: { products: LabelProduct[];
                     variant="outline"
                     className="size-12 text-lg"
                     aria-label={`Fewer labels for ${p.name} ${v.sku}`}
-                    onClick={() => setCopy(v.id, (copies[v.id] ?? 0) - 1)}
+                    onClick={() => setCopy(p, v, (copies[v.id] ?? 0) - 1)}
                   >
                     −
                   </Button>
                   <Input
                     aria-label={`Number of labels for ${v.sku}`}
                     value={copies[v.id] ?? 0}
-                    onChange={(e) => setCopy(v.id, Number(e.target.value.replace(/\D/g, "")) || 0)}
+                    onChange={(e) => setCopy(p, v, Number(e.target.value.replace(/\D/g, "")) || 0)}
                     inputMode="numeric"
                     className="h-12 w-16 text-center text-base"
                   />
@@ -166,7 +216,7 @@ export function LabelPrinter({ products, shopName }: { products: LabelProduct[];
                     variant="outline"
                     className="size-12 text-lg"
                     aria-label={`More labels for ${p.name} ${v.sku}`}
-                    onClick={() => setCopy(v.id, (copies[v.id] ?? 0) + 1)}
+                    onClick={() => setCopy(p, v, (copies[v.id] ?? 0) + 1)}
                   >
                     +
                   </Button>

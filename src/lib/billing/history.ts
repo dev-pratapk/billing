@@ -21,8 +21,17 @@ export type CustomerRow = {
 };
 
 /** Customers with their paid-bill totals, net of refunds. Cancelled bills are not counted. */
-export async function listCustomers(q: string): Promise<CustomerRow[]> {
+function customerFilter(q: string) {
   const term = q.trim();
+  return term ? or(ilike(customers.name, like(term)), sql`${customers.phone} like ${like(term)}`) : undefined;
+}
+
+export async function countCustomers(q: string): Promise<number> {
+  const [row] = await getDb().select({ n: sql<number>`count(*)::int` }).from(customers).where(customerFilter(q));
+  return Number(row?.n ?? 0);
+}
+
+export async function listCustomers(q: string, page: { limit: number; offset: number } = { limit: 50, offset: 0 }): Promise<CustomerRow[]> {
   const rows = await getDb()
     .select({
       id: customers.id,
@@ -34,14 +43,11 @@ export async function listCustomers(q: string): Promise<CustomerRow[]> {
     })
     .from(customers)
     .leftJoin(invoices, and(eq(invoices.customerId, customers.id), eq(invoices.status, "paid")))
-    .where(
-      term
-        ? or(ilike(customers.name, like(term)), sql`${customers.phone} like ${like(term)}`)
-        : undefined,
-    )
+    .where(customerFilter(q))
     .groupBy(customers.id)
-    .orderBy(sql`max(${invoices.invoiceDate}) desc nulls last`, asc(customers.name))
-    .limit(200);
+    .orderBy(sql`max(${invoices.invoiceDate}) desc nulls last`, asc(customers.name), asc(customers.id))
+    .limit(page.limit)
+    .offset(page.offset);
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -97,7 +103,7 @@ export type BillRow = {
   status: string;
 };
 
-export async function listBills(f: BillFilters): Promise<BillRow[]> {
+function billConds(f: BillFilters) {
   const conds = [];
   const from = f.from ? istDayStart(f.from) : null;
   const to = f.to ? istDayEnd(f.to) : null;
@@ -110,6 +116,19 @@ export async function listBills(f: BillFilters): Promise<BillRow[]> {
     const p = like(f.q.trim());
     conds.push(or(ilike(customers.name, p), sql`${customers.phone} like ${p}`, ilike(invoices.invoiceNo, p))!);
   }
+  return conds.length ? and(...conds) : undefined;
+}
+
+export async function countBills(f: BillFilters): Promise<number> {
+  const [row] = await getDb()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(invoices)
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .where(billConds(f));
+  return Number(row?.n ?? 0);
+}
+
+export async function listBills(f: BillFilters, page: { limit: number; offset: number } = { limit: 50, offset: 0 }): Promise<BillRow[]> {
   return getDb()
     .select({
       id: invoices.id,
@@ -124,9 +143,10 @@ export async function listBills(f: BillFilters): Promise<BillRow[]> {
     })
     .from(invoices)
     .leftJoin(customers, eq(customers.id, invoices.customerId))
-    .where(conds.length ? and(...conds) : undefined)
+    .where(billConds(f))
     .orderBy(desc(invoices.invoiceDate), desc(invoices.invoiceNo))
-    .limit(200);
+    .limit(page.limit)
+    .offset(page.offset);
 }
 
 /** Number of items on each of these bills (for the list). */
