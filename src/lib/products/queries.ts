@@ -17,6 +17,7 @@ export type ProductListRow = {
   id: string;
   name: string;
   categoryName: string | null;
+  imageKey: string | null;
   totalStock: number;
   variants: {
     id: string;
@@ -27,6 +28,8 @@ export type ProductListRow = {
     mrp: string | null;
     stockQty: number;
     lowStockThreshold: number | null;
+    /** What a scanner reads: the maker's barcode, or the VGR code. */
+    barcode: string;
   }[];
 };
 
@@ -76,7 +79,7 @@ export async function countProducts(opts: ProductListOptions): Promise<number> {
 export async function listProducts(opts: ProductListOptions): Promise<ProductListRow[]> {
   const db = getDb();
   let query = db
-    .select({ id: products.id, name: products.name, categoryName: categories.name })
+    .select({ id: products.id, name: products.name, categoryName: categories.name, imageKey: products.imageKey })
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
     .where(productFilters(opts))
@@ -114,11 +117,13 @@ export async function listProducts(opts: ProductListOptions): Promise<ProductLis
         mrp: v.mrp,
         stockQty: v.stockQty,
         lowStockThreshold: v.lowStockThreshold,
+        barcode: v.barcode,
       }));
     return {
       id: p.id,
       name: p.name,
       categoryName: p.categoryName,
+      imageKey: p.imageKey,
       totalStock: variants.reduce((sum, v) => sum + v.stockQty, 0),
       variants,
     };
@@ -145,6 +150,7 @@ export async function getProductForEdit(id: string) {
     categoryId: p.categoryId,
     description: p.description,
     isActive: p.isActive,
+    imageKey: p.imageKey,
     variants: vs.map((v) => ({
       id: v.id,
       sku: v.sku,
@@ -156,6 +162,7 @@ export async function getProductForEdit(id: string) {
       stockQty: v.stockQty,
       lowStockThreshold: v.lowStockThreshold,
       isActive: v.isActive,
+      barcode: v.barcode,
     })),
   };
 }

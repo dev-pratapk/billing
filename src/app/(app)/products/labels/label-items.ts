@@ -14,6 +14,7 @@ export function toLabelProduct(p: ProductListRow): LabelProduct {
       color: v.color,
       sellingPrice: v.sellingPrice,
       mrp: v.mrp,
+      barcode: v.barcode,
       stockQty: v.stockQty,
     })),
   };

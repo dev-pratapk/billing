@@ -18,6 +18,8 @@ export type LabelProduct = {
     sellingPrice: string;
     /** MRP printed (struck through) when it is above the selling price. */
     mrp: string | null;
+    /** Printed as the barcode: the maker's barcode, or the VGR code. */
+    barcode: string;
     stockQty: number;
   }[];
 };
@@ -118,7 +120,7 @@ export function LabelPrinter({
           variantName: [variant.color, variant.size].filter(Boolean).join(" · "),
           price: money.format(Number(variant.sellingPrice)),
           mrp: variant.mrp && Number(variant.mrp) > Number(variant.sellingPrice) ? money.format(Number(variant.mrp)) : null,
-          sku: variant.sku,
+          sku: variant.barcode || variant.sku,
         })),
       ),
     [selected],

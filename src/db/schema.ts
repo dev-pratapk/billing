@@ -127,6 +127,8 @@ export const products = pgTable(
     description: text("description"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** R2 key of the product photo (Phase 8). */
+    imageKey: text("image_key"),
   },
   (t) => [index("products_category_idx").on(t.categoryId)],
 );

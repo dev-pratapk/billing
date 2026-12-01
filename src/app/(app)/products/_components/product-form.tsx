@@ -31,6 +31,8 @@ export type ProductFormInitial = {
     stockQty: number;
     lowStockThreshold: number | null;
     isActive: boolean;
+    /** The item's own barcode; equals sku when it has no maker's barcode. */
+    barcode: string;
   }[];
 };
 
@@ -47,6 +49,8 @@ type VariantRow = {
   costPrice: string;
   openingStock: string;
   lowStockThreshold: string;
+  /** Maker's barcode, "" = use the VGR code. */
+  barcode: string;
 };
 
 const blankVariant = (key: number): VariantRow => ({
@@ -62,22 +66,26 @@ const blankVariant = (key: number): VariantRow => ({
   costPrice: "",
   openingStock: "",
   lowStockThreshold: "",
+  barcode: "",
 });
 
 export function ProductForm({
   categories,
   initial,
+  copyFrom,
 }: {
   categories: Category[];
   initial?: ProductFormInitial;
+  /** "Copy product": start a new product from this one (no stock, codes or barcodes). */
+  copyFrom?: ProductFormInitial;
 }) {
   const editing = Boolean(initial);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState(initial?.name ?? "");
-  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
+  const [name, setName] = useState(initial?.name ?? (copyFrom ? `${copyFrom.name} (copy)` : ""));
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? copyFrom?.categoryId ?? "");
+  const [description, setDescription] = useState(initial?.description ?? copyFrom?.description ?? "");
   const [productActive, setProductActive] = useState(initial?.isActive ?? true);
   const [nextKey, setNextKey] = useState(100);
   const [variants, setVariants] = useState<VariantRow[]>(
@@ -95,8 +103,21 @@ export function ProductForm({
           costPrice: v.costPrice ?? "",
           openingStock: "",
           lowStockThreshold: v.lowStockThreshold?.toString() ?? "",
+          barcode: v.barcode !== v.sku ? v.barcode : "",
         }))
-      : [blankVariant(1)],
+      : copyFrom
+        ? copyFrom.variants
+            .filter((v) => v.isActive)
+            .map((v, i) => ({
+              ...blankVariant(i + 1),
+              size: v.size ?? "",
+              color: v.color ?? "",
+              mrp: v.mrp ?? "",
+              sellingPrice: v.sellingPrice,
+              costPrice: v.costPrice ?? "",
+              lowStockThreshold: v.lowStockThreshold?.toString() ?? "",
+            }))
+        : [blankVariant(1)],
   );
 
   function updateVariant(key: number, field: keyof VariantRow, value: string | boolean) {
@@ -110,6 +131,18 @@ export function ProductForm({
   function addVariant() {
     setVariants((rows) => [...rows, blankVariant(nextKey)]);
     setNextKey((k) => k + 1);
+  }
+
+  /** Sizes × colours helper: adds every combination not already in the list. */
+  function addCombinations(rows: Omit<VariantRow, "key">[]) {
+    setVariants((current) => {
+      const have = new Set(current.map((r) => `${r.color.trim().toLowerCase()}|${r.size.trim().toLowerCase()}`));
+      const fresh = rows.filter((r) => !have.has(`${r.color.trim().toLowerCase()}|${r.size.trim().toLowerCase()}`));
+      // An untouched blank first row is replaced, not kept empty
+      const keep = current.filter((r) => r.id || r.color.trim() || r.size.trim() || r.sellingPrice.trim());
+      return [...keep, ...fresh.map((r, i) => ({ ...r, key: nextKey + i }))];
+    });
+    setNextKey((k) => k + rows.length);
   }
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -130,6 +163,7 @@ export function ProductForm({
         costPrice: v.costPrice,
         openingStock: editing ? "" : v.openingStock,
         lowStockThreshold: v.lowStockThreshold,
+        barcode: v.barcode,
       })),
     });
     startTransition(async () => {
@@ -140,7 +174,12 @@ export function ProductForm({
       } else {
         const res = await createProduct(payload);
         if (!res.ok) return setError(res.error);
-        toast.success(`${name.trim()} saved`, { description: `Barcodes: ${res.skus.join(", ")}` });
+        const newId = res.productId;
+        toast.success(`${name.trim()} saved`, {
+          description: `Barcodes: ${res.skus.join(", ")}`,
+          action: { label: "Print labels", onClick: () => router.push(`/products/labels?product=${newId}`) },
+          duration: 10_000,
+        });
       }
       router.push("/products");
       router.refresh();
@@ -230,6 +269,7 @@ export function ProductForm({
           <Plus className="size-5" />
           Add another size or colour
         </Button>
+        <SizeColourGrid editing={editing} onAdd={addCombinations} />
         {editing && (
           <p className="text-sm text-muted-foreground">
             Stock is changed on the Stock screen, so every change is recorded. A new size or colour starts at 0.
@@ -314,6 +354,13 @@ function VariantCard({
           <Field label="Opening stock" value={row.openingStock} onChange={(x) => onChange("openingStock", x)} inputMode="numeric" />
         )}
         <Field label="Low-stock alert at" value={row.lowStockThreshold} onChange={(x) => onChange("lowStockThreshold", x)} inputMode="numeric" placeholder="Shop default" />
+        <Field
+          label="Barcode on the item (optional)"
+          value={row.barcode}
+          onChange={(x) => onChange("barcode", x)}
+          placeholder={row.sku ? `Empty = ${row.sku}` : "Scan it if it has one"}
+          noEnterSubmit
+        />
       </div>
     </div>
   );
@@ -326,6 +373,7 @@ function Field({
   placeholder,
   inputMode,
   required,
+  noEnterSubmit,
 }: {
   label: string;
   value: string;
@@ -333,6 +381,8 @@ function Field({
   placeholder?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   required?: boolean;
+  /** Barcode scanners press Enter after the code; don't submit the form then. */
+  noEnterSubmit?: boolean;
 }) {
   const id = useId();
   return (
@@ -345,8 +395,65 @@ function Field({
         placeholder={placeholder}
         inputMode={inputMode}
         required={required}
+        onKeyDown={noEnterSubmit ? (e) => e.key === "Enter" && e.preventDefault() : undefined}
         className="h-12 text-base"
       />
+    </div>
+  );
+}
+
+/** "Add many": colours × sizes with one price, made into rows in one tap. */
+function SizeColourGrid({ editing, onAdd }: { editing: boolean; onAdd: (rows: Omit<VariantRow, "key">[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ colours: "", sizes: "", price: "", mrp: "", cost: "", stock: "" });
+  const split = (t: string) => [...new Set(t.split(/[,\n]/).map((x) => x.trim()).filter(Boolean))];
+  const colours = split(f.colours);
+  const sizes = split(f.sizes);
+  const combos = (colours.length || 1) * (sizes.length || 1);
+  const canAdd = (colours.length > 0 || sizes.length > 0) && f.price.trim() !== "";
+
+  function add() {
+    const rows: Omit<VariantRow, "key">[] = [];
+    for (const c of colours.length ? colours : [""]) {
+      for (const z of sizes.length ? sizes : [""]) {
+        rows.push({
+          id: "", sku: "", stockQty: null, isActive: true, size: z, color: c, mrp: f.mrp, sellingPrice: f.price,
+          costPrice: f.cost, openingStock: editing ? "" : f.stock, lowStockThreshold: "", barcode: "",
+        });
+      }
+    }
+    onAdd(rows);
+    setOpen(false);
+    setF({ colours: "", sizes: "", price: "", mrp: "", cost: "", stock: "" });
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" variant="ghost" className="h-12 w-full text-base" onClick={() => setOpen(true)}>
+        <Plus className="size-5" /> Add many sizes and colours at once
+      </Button>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-dashed bg-muted/30 p-4" role="group" aria-label="Add many sizes and colours">
+      <p className="font-medium">Add many sizes and colours</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Colours (comma between)" value={f.colours} onChange={(x) => setF({ ...f, colours: x })} placeholder="Red, Green, Navy" />
+        <Field label="Sizes (comma between)" value={f.sizes} onChange={(x) => setF({ ...f, sizes: x })} placeholder="S, M, L, XL" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Field label="Selling price ₹ *" value={f.price} onChange={(x) => setF({ ...f, price: x })} inputMode="decimal" />
+        <Field label="MRP ₹" value={f.mrp} onChange={(x) => setF({ ...f, mrp: x })} inputMode="decimal" />
+        <Field label="Cost price ₹" value={f.cost} onChange={(x) => setF({ ...f, cost: x })} inputMode="decimal" />
+        {!editing && <Field label="Opening stock (each)" value={f.stock} onChange={(x) => setF({ ...f, stock: x })} inputMode="numeric" />}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="h-12 text-base" disabled={!canAdd} onClick={add}>
+          Add {canAdd ? combos : ""} row{combos === 1 ? "" : "s"}
+        </Button>
+        <Button type="button" variant="outline" className="h-12 text-base" onClick={() => setOpen(false)}>Close</Button>
+      </div>
+      <p className="text-sm text-muted-foreground">Rows that are already in the list are not added again. You can change any row after.</p>
     </div>
   );
 }

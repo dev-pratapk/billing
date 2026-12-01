@@ -92,6 +92,20 @@
       "when": 1796125315655,
       "tag": "0012_create_invoice_client_id",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796133858523,
+      "tag": "0013_product_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796133859262,
+      "tag": "0014_product_barcodes_import",
+      "breakpoints": true
     }
   ]
 }

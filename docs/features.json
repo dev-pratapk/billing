@@ -525,6 +525,154 @@
       ],
       "passes": true,
       "notes": "Bills > Void numbers lists unused reserved numbers after a laptop is turned off (e2e). Day end (owner) shows today's money by mode after refunds and shows 'Not final yet' while this laptop has bills waiting (e2e)."
+    },
+    {
+      "id": "P8-01",
+      "phase": 8,
+      "category": "products",
+      "description": "Import products from Excel or CSV",
+      "steps": [
+        "Download a template that opens in Excel",
+        "Upload CSV or .xlsx; a preview shows every product and a plain reason for each bad row",
+        "Import saves the good products with sizes/colours, prices and opening stock; new categories are created",
+        "Products with problems and names that already exist are skipped and listed"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-02",
+      "phase": 8,
+      "category": "products",
+      "description": "Add sizes × colours in one go",
+      "steps": [
+        "Type colours and sizes with one price, MRP and opening stock",
+        "All combinations are added as rows; existing combinations are not repeated"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-03",
+      "phase": 8,
+      "category": "products",
+      "description": "Use the barcode already printed on an item",
+      "steps": [
+        "A size/colour can have its own barcode, typed or scanned",
+        "Billing finds the item by that barcode",
+        "A barcode used by another item is refused",
+        "Labels print the barcode the item is scanned by"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-04",
+      "phase": 8,
+      "category": "products",
+      "description": "Copy a product and add a photo",
+      "steps": [
+        "Copy opens Add product filled in, without stock or barcodes",
+        "A product photo is stored and shown on the product card, product page and bill search"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-05",
+      "phase": 8,
+      "category": "labels",
+      "description": "Download labels as PDF, more label sizes",
+      "steps": [
+        "Download PDF gives the same labels as printing",
+        "A4 65-up, 40-up, 24-up and thermal 50×25, 38×25, 2-across 38×25 sizes"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-06",
+      "phase": 8,
+      "category": "labels",
+      "description": "Print labels right after stock in",
+      "steps": [
+        "After stock in, 'Print N labels' opens labels with that item and count"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-07",
+      "phase": 8,
+      "category": "stock",
+      "description": "Purchase entry from a supplier bill",
+      "steps": [
+        "Owner enters supplier, bill no., date and many lines with qty and cost",
+        "Saving adds all stock at once, logs stock in for each line and updates cost prices",
+        "Purchases are listed and each one can be opened",
+        "After saving, labels for the purchase can be printed"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-08",
+      "phase": 8,
+      "category": "stock",
+      "description": "Stock count",
+      "steps": [
+        "Scan or type counted quantities; counted vs system and difference shown",
+        "The count survives a page reload until applied",
+        "Apply corrects only the counted items, logged as stock count adjustments"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-09",
+      "phase": 8,
+      "category": "stock",
+      "description": "Stock value",
+      "steps": [
+        "Stock screen shows pieces, value at selling price and at cost (owner), and items without cost"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-10",
+      "phase": 8,
+      "category": "billing",
+      "description": "Split payment",
+      "steps": [
+        "Split lets the bill be paid with cash, UPI and card amounts that add up to the total",
+        "Bill page, PDF, CSV export, dashboard payment split and day end use the amounts per mode"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-11",
+      "phase": 8,
+      "category": "billing",
+      "description": "Hold a bill and resume it",
+      "steps": [
+        "Hold keeps the current bill on this device and clears the screen",
+        "Held bills can be resumed or thrown away"
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "P8-12",
+      "phase": 8,
+      "category": "customers",
+      "description": "Add a customer directly",
+      "steps": [
+        "Customers has Add customer (name, phone, address, notes); a phone already saved is refused"
+      ],
+      "passes": false,
+      "notes": ""
     }
   ]
 }

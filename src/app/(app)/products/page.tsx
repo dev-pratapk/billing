@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
 import { countProducts, listCategories, listProducts } from "@/lib/products/queries";
 import { pageInfo, parsePage } from "@/lib/paging";
+import { requireUser } from "@/lib/session";
 import { ProductFilters } from "./_components/product-filters";
 import { getShopSettings } from "@/lib/shop/settings";
 
@@ -21,7 +22,7 @@ export default async function ProductsPage({
 }: {
   searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string }>;
 }) {
-  const sp = await searchParams;
+  const [sp, me] = await Promise.all([searchParams, requireUser()]);
   const q = sp.q ?? "";
   const category = sp.category ?? "";
   const sort = sp.sort === "name" ? "name" : "";
@@ -42,6 +43,11 @@ export default async function ProductsPage({
           <Link href="/products/stock" className="flex-1 sm:flex-none">
             <Button variant="outline" className="h-12 w-full px-5 text-base">Stock in / adjust</Button>
           </Link>
+          {me.role === "owner" && (
+            <Link href="/products/import" className="hidden sm:flex">
+              <Button variant="outline" className="h-12 w-full px-5 text-base">Import</Button>
+            </Link>
+          )}
           <Link href="/products/new" className="flex-1 sm:flex-none">
             <Button className="h-12 w-full px-5 text-base">
               <Plus className="size-5" />
@@ -71,7 +77,11 @@ export default async function ProductsPage({
             return (
               <li key={p.id} className="rounded-xl border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  {p.imageKey && (
+                    // eslint-disable-next-line @next/next/no-img-element -- private image from our own route
+                    <img src={`/api/products/${p.id}/photo?v=${encodeURIComponent(p.imageKey)}`} alt="" loading="lazy" className="size-14 shrink-0 rounded-lg border object-cover" />
+                  )}
+                  <div className="min-w-0 flex-1">
                     <Link href={`/products/${p.id}`} className="truncate text-lg font-semibold underline-offset-4 hover:underline">
                       {p.name}
                     </Link>

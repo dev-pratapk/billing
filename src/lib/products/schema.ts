@@ -54,6 +54,15 @@ export const variantInput = z.object({
     .refine((v) => v === "" || WHOLE.test(v), "Opening stock must be a whole number")
     .transform((v) => (v === "" ? 0 : Number(v))),
   lowStockThreshold: optionalWhole("Low-stock alert"),
+  /** Maker's barcode; empty = the item's own VGR code. */
+  barcode: z
+    .string()
+    .trim()
+    .max(40, "Barcode is too long")
+    .refine((v) => v === "" || /^[A-Za-z0-9._/-]+$/.test(v), "Barcode: use only letters and digits")
+    .optional()
+    .default("")
+    .transform((v) => v || null),
 });
 
 export const productInput = z

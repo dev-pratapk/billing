@@ -14,6 +14,9 @@ export type SellableVariant = {
   sellingPrice: string;
   mrp: string | null;
   stockQty: number;
+  /** For the photo in search results (null offline or when there is none). */
+  productId?: string;
+  imageKey?: string | null;
 };
 
 const sellableColumns = {
@@ -25,6 +28,8 @@ const sellableColumns = {
   sellingPrice: productVariants.sellingPrice,
   mrp: productVariants.mrp,
   stockQty: productVariants.stockQty,
+  productId: products.id,
+  imageKey: products.imageKey,
 };
 
 /** Exact SKU/barcode match (what a scanner sends). Returns null when nothing matches. */

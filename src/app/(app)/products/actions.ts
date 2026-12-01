@@ -43,6 +43,7 @@ export async function createProduct(payloadJson: string): Promise<ActionResult<C
       cost_price: v.costPrice,
       opening_stock: v.openingStock,
       low_stock_threshold: v.lowStockThreshold,
+      barcode: v.barcode,
     })),
   };
 
@@ -77,6 +78,7 @@ function toDbPayload(p: ProductInput) {
       selling_price: v.sellingPrice,
       cost_price: v.costPrice,
       low_stock_threshold: v.lowStockThreshold,
+      barcode: v.barcode,
     })),
   };
 }

@@ -20,5 +20,6 @@ supersedes the old one; don't edit history.
 | [0012](0012-exchange.md) | Exchange = a return (credit) and a new bill in one transaction; only the difference moves | Accepted |
 | [0013](0013-staff-roles.md) | Owner and staff logins: owner-only pages and actions, turned-off logins can't sign in | Accepted |
 | [0014](0014-separate-test-database.md) | e2e tests use a fresh `_e2e` database and their own test server | Accepted |
+| [0015](0015-product-setup.md) | Product import (Excel/CSV), maker's barcodes, sizes × colours, copy, photo | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

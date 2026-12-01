@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Tag } from "lucide-react";
+import { Copy, Tag } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getProductForEdit, listCategories } from "@/lib/products/queries";
 import { ProductForm } from "../_components/product-form";
+import { ProductPhoto } from "../_components/product-photo";
 import { StockHistory } from "../_components/stock-history";
 
 export const metadata: Metadata = { title: "Edit product" };
@@ -33,7 +34,13 @@ export default async function EditProductPage({
           <Link href="/products/stock" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">
             Stock in / adjust
           </Link>
+          <Link href={`/products/new?from=${product.id}`} className="inline-flex h-12 items-center gap-2 rounded-lg border px-4 text-base hover:bg-muted">
+            <Copy className="size-5" /> Copy
+          </Link>
         </div>
+      </div>
+      <div className="mb-6">
+        <ProductPhoto productId={product.id} imageKey={product.imageKey} />
       </div>
       <ProductForm categories={categories} initial={product} />
       <div className="mt-10">

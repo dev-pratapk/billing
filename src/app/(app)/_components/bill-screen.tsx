@@ -550,7 +550,11 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
               {results.map((r) => (
                 <li key={r.variantId}>
                   <button type="button" onClick={() => addVariant(r)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted">
-                    <span className="min-w-0">
+                    {r.imageKey && r.productId && (
+                      // eslint-disable-next-line @next/next/no-img-element -- private image from our own route
+                      <img src={`/api/products/${r.productId}/photo?v=${encodeURIComponent(r.imageKey)}`} alt="" loading="lazy" className="size-10 shrink-0 rounded-md border object-cover" />
+                    )}
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{[r.productName, r.color, r.size].filter(Boolean).join(" · ")}</span>
                       <span className="block font-mono text-xs text-muted-foreground">{r.sku}</span>
                     </span>
