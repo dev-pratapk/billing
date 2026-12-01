@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Build and test (Workers runtime)
+
+- Production build: `next build` passes; OpenNext Workers bundle 2.01 MB gzip (free plan limit 3 MB).
+- Full check against the Workers preview (`E2E_BASE_URL=http://localhost:8787 scripts/verify.sh`):
+  43 unit + 55 e2e pass, including the real-database billing test.
+- Test infrastructure, all dev-only:
+  - `scripts/neon-http-shim.mjs`: a local stand-in for Neon's HTTP SQL endpoint, so the Workers preview
+    runs the same neon-http driver as production. Enabled only by `NEON_HTTP_ENDPOINT` in `.dev.vars`.
+  - `E2E_RELAXED_RATE_LIMIT=1` in `.dev.vars` relaxes sign-in limiting for the test run (ADR 0003).
+- Found while testing: the pg `Pool` path inside Workers hangs with concurrent requests. It is only a
+  localhost fallback and is not used in production. Production uses Neon HTTP.
+- Not yet tested: a real Neon database (needs a `dev` branch and the connection string from the user).
+
 ## 2026-12-01 · Phase 2: billing (autonomous)
 
 - Rules confirmed by the owner: grand total rounds to the nearest rupee, half up; % discount per

@@ -18,3 +18,11 @@ Every page calls `requireUser()`; every Server Action / Route Handler calls `req
 ## Consequences
 - Staff accounts and roles (Phase 6) need a small admin screen or an extended seed script.
 - Since there is no RLS, a missing `requireUser*()` call is a data leak. Code review checks for it.
+
+## Update (2026-12-01): sign-in rate limit
+
+Better Auth's default sign-in limit is 3 attempts per 10 seconds per IP, and we keep it in production.
+Local end-to-end runs log in many times a minute, so `.dev.vars` may set `E2E_RELAXED_RATE_LIMIT=1`,
+which raises the `/sign-in/email` limit (see `src/lib/auth.ts`). Production never sets it. Limit state
+lives in each Worker instance's memory, so it is a guard against guessing, not a hard guarantee.
+

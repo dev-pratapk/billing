@@ -1,5 +1,5 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { neon, neonConfig } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -32,8 +32,18 @@ export function getDb(): Db {
   if (!url) throw new Error("DATABASE_URL is not set");
   if (cached?.url === url) return cached.db;
 
+  // Local test only: a shim that speaks Neon's HTTP protocol (scripts/neon-http-shim.mjs), so the
+  // Workers preview runs the same driver as production. Never set in production.
+  const shim = process.env.NEON_HTTP_ENDPOINT;
+  if (shim) {
+    neonConfig.fetchEndpoint = shim;
+    const db = drizzleNeon(neon(url), { schema });
+    cached = { url, db };
+    return db;
+  }
+
   if (isLocalPostgres(url)) {
-    const db = drizzlePg(new Pool({ connectionString: url, max: isWorkersRuntime ? 1 : 5 }), {
+    const db = drizzlePg(new Pool({ connectionString: url, max: 5 }), {
       schema,
     }) as unknown as Db;
     if (!isWorkersRuntime) cached = { url, db };
