@@ -47,7 +47,6 @@
       "passes": true,
       "notes": "Verified with psql against local Postgres. Needs an automated test (see P2-07)."
     },
-
     {
       "id": "P1-01",
       "phase": 1,
@@ -59,8 +58,8 @@
         "Owner can rename a category",
         "A category used by products cannot be deleted (clear message); an unused one can"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/categories.spec.ts: add, duplicate refused, rename, unused delete, used delete refused. Desktop + Pixel 7."
     },
     {
       "id": "P1-02",
@@ -75,8 +74,8 @@
         "Selling price is required; MRP, cost price, size, colour are optional",
         "Product and variants are saved together; a failure saves nothing"
       ],
-      "passes": false,
-      "notes": "Atomic multi-row write: use a SQL function (no transactions over Neon HTTP)"
+      "passes": true,
+      "notes": "e2e/products.spec.ts: 3-colour saree saved with auto SKUs and stock; duplicate size+colour and bad price refused. Opening-stock movement and atomic rollback checked with psql on local Postgres (not UI-tested)."
     },
     {
       "id": "P1-03",
@@ -89,8 +88,8 @@
         "Filter by category",
         "Usable on a phone (cards or a table that fits 360px)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/products.spec.ts: search by name and barcode, category filter, empty state. 360px checked by screenshot (no horizontal scroll). Totals and low-stock colouring checked on screen."
     },
     {
       "id": "P1-04",
@@ -183,7 +182,6 @@
       "passes": false,
       "notes": ""
     },
-
     {
       "id": "P2-01",
       "phase": 2,
@@ -278,7 +276,6 @@
       "passes": false,
       "notes": ""
     },
-
     {
       "id": "P3-01",
       "phase": 3,
@@ -340,7 +337,6 @@
       "passes": false,
       "notes": "Needs the user's devices: ask the user to confirm"
     },
-
     {
       "id": "P4-01",
       "phase": 4,
@@ -366,7 +362,6 @@
       "passes": false,
       "notes": ""
     },
-
     {
       "id": "P5-01",
       "phase": 5,

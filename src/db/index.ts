@@ -3,6 +3,7 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import type { SQL } from "drizzle-orm";
 import * as schema from "./schema";
 
 export type Db = ReturnType<typeof drizzleNeon<typeof schema>>;
@@ -45,3 +46,27 @@ export function getDb(): Db {
 }
 
 export { schema };
+
+/**
+ * Runs a query that returns rows (e.g. `select create_product(...) as result`) and gives back
+ * plain rows, whichever driver is in use (neon-http returns an array, node-postgres an object).
+ */
+export async function callSql<T>(query: SQL): Promise<T[]> {
+  const res = (await getDb().execute(query)) as unknown;
+  return (Array.isArray(res) ? res : (res as { rows: unknown[] }).rows) as T[];
+}
+
+/**
+ * Turns a database error into a message fit to show staff.
+ * SQL functions raise plain-English messages with SQLSTATE 22023 (invalid parameter); those are shown.
+ * Anything else is logged and replaced with a generic message.
+ */
+export function dbErrorMessage(err: unknown): string {
+  let e: unknown = err;
+  while ((e as { cause?: unknown })?.cause) e = (e as { cause: unknown }).cause;
+  const { code, message } = (e ?? {}) as { code?: string; message?: string };
+  if (code === "22023" && message) return message.replace(/\s*CONTEXT:[\s\S]*$/, "").trim();
+  if (code === "23505") return "That name is already in use.";
+  console.error(err);
+  return "Something went wrong. Please try again.";
+}
