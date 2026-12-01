@@ -95,3 +95,66 @@ export async function listProducts(opts: { q?: string; categoryId?: string }): P
     };
   });
 }
+
+/** Everything the edit form needs, including inactive variants (so they can be switched back on). */
+export async function getProductForEdit(id: string) {
+  const db = getDb();
+  const [p] = await db
+    .select()
+    .from(products)
+    .where(eq(products.id, id))
+    .limit(1);
+  if (!p) return null;
+  const vs = await db
+    .select()
+    .from(productVariants)
+    .where(eq(productVariants.productId, id))
+    .orderBy(asc(productVariants.sku));
+  return {
+    id: p.id,
+    name: p.name,
+    categoryId: p.categoryId,
+    description: p.description,
+    isActive: p.isActive,
+    variants: vs.map((v) => ({
+      id: v.id,
+      sku: v.sku,
+      size: v.size,
+      color: v.color,
+      mrp: v.mrp,
+      sellingPrice: v.sellingPrice,
+      costPrice: v.costPrice,
+      stockQty: v.stockQty,
+      lowStockThreshold: v.lowStockThreshold,
+      isActive: v.isActive,
+    })),
+  };
+}
+
+export type StockVariant = {
+  variantId: string;
+  sku: string;
+  productName: string;
+  size: string | null;
+  color: string | null;
+  stockQty: number;
+};
+
+/** Finds selling variants by SKU/barcode, name, size or colour. Used by the Stock screen. */
+export async function findVariantsForStock(q: string): Promise<StockVariant[]> {
+  const term = q.trim();
+  if (!term) return [];
+  const rows = await listProducts({ q: term });
+  return rows
+    .flatMap((p) =>
+      p.variants.map((v) => ({
+        variantId: v.id,
+        sku: v.sku,
+        productName: p.name,
+        size: v.size,
+        color: v.color,
+        stockQty: v.stockQty,
+      })),
+    )
+    .slice(0, 30);
+}

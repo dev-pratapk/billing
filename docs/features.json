@@ -102,8 +102,8 @@
         "Add a new variant to an existing product",
         "Deactivate a product or variant instead of deleting it; inactive items are hidden from billing search"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/edit-and-stock.spec.ts: price change, new colour starts at 0, stop selling hides it from the list, stock not editable on the edit page. Hidden from billing search comes with Phase 2."
     },
     {
       "id": "P1-05",
@@ -115,8 +115,8 @@
         "stock_qty increases and a 'stock_in' movement is logged with the user",
         "A hardware scanner (types code + Enter) selects the variant without clicking"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/edit-and-stock.spec.ts: exact barcode + Enter selects the variant and adds stock. Simulated with keyboard input; a real USB/Bluetooth scanner is NOT tested yet: ask the user to confirm on their scanner."
     },
     {
       "id": "P1-06",
@@ -128,8 +128,8 @@
         "Reason is required",
         "stock_qty and stock_movements are updated together atomically"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/edit-and-stock.spec.ts: damage (-), count correction (+/-), note required, refused going below zero with nothing changed. Sign comes from the chosen type, never typed."
     },
     {
       "id": "P1-07",

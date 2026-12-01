@@ -50,12 +50,17 @@ export default async function ProductsPage({
           </select>
           <Button type="submit" variant="outline" className="h-12 px-5 text-base">Search</Button>
         </form>
-        <Link href="/products/new" className="sm:shrink-0">
-          <Button className="h-12 w-full px-5 text-base sm:w-auto">
-            <Plus className="size-5" />
-            Add product
-          </Button>
-        </Link>
+        <div className="flex gap-3 sm:shrink-0">
+          <Link href="/products/stock" className="flex-1 sm:flex-none">
+            <Button variant="outline" className="h-12 w-full px-5 text-base">Stock</Button>
+          </Link>
+          <Link href="/products/new" className="flex-1 sm:flex-none">
+            <Button className="h-12 w-full px-5 text-base">
+              <Plus className="size-5" />
+              Add product
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {products.length === 0 ? (
@@ -79,7 +84,9 @@ export default async function ProductsPage({
               <li key={p.id} className="rounded-xl border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-lg font-semibold">{p.name}</p>
+                    <Link href={`/products/${p.id}`} className="truncate text-lg font-semibold underline-offset-4 hover:underline">
+                      {p.name}
+                    </Link>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       {p.categoryName && <Badge variant="secondary">{p.categoryName}</Badge>}
                       <span>{p.variants.length} size/colour</span>

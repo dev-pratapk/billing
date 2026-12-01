@@ -5,6 +5,23 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 1 (part 2): edit product, stock in and adjustments
+
+- Migration 0003_update_product.sql: `update_product`. Edits name, category, prices, size, colour,
+  threshold, active flags. Never changes stock. New colour rows get a new SKU at stock 0. Rows
+  are deactivated, never deleted (bills and history point at them).
+- Edit page /products/[id] (same form as Add product, in edit mode). Products list links to it.
+- Stock screen /products/stock: scan box (exact barcode + Enter picks the variant at once), or find by
+  name/size/colour. Kinds: Stock in, Customer return, Damaged / lost, Count correction (add or
+  remove). Sign comes from the kind, not from typing a minus. Calls `adjust_stock`.
+- Verified: `scripts/verify.sh` passes: typecheck, lint, 8 unit, 28 e2e (desktop + Pixel 7).
+  update_product tested with psql (rename, price, new variant, duplicate refused, foreign id refused).
+- features.json: P1-04, P1-05, P1-06 marked passing. P1-05's hardware-scanner step is simulated
+  with keyboard input; needs a real scanner check from the user.
+- Still open: P1-07 stock history, P1-08 labels, P1-09 shop settings, P1-10 acceptance.
+- Note: the list still hides inactive products and colours with no way to show them again. Add a
+  "Show inactive" filter when needed.
+
 ## 2026-12-01 · Phase 1 (part 1): categories, add product, product list
 
 - Plan: docs/phase-1-plan.md (order of P1-01..P1-10, decisions, open questions).

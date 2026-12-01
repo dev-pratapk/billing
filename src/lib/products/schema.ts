@@ -25,7 +25,19 @@ const optionalWhole = (label: string) =>
     .refine((v) => v === "" || WHOLE.test(v), `${label} must be a whole number`)
     .transform((v) => (v === "" ? null : Number(v)));
 
+const optionalUuid = z
+  .string()
+  .trim()
+  .optional()
+  .default("")
+  .refine((v) => v === "" || z.uuid().safeParse(v).success, "Something in the form is out of date. Reload and try again.")
+  .transform((v) => v || null);
+
 export const variantInput = z.object({
+  /** Existing variant id when editing; empty for a new row. */
+  id: optionalUuid,
+  /** Turned off to stop selling a size/colour without losing its history. */
+  isActive: z.boolean().default(true),
   size: optionalText(30),
   color: optionalText(40),
   mrp: optionalMoney("MRP"),
@@ -47,6 +59,7 @@ export const variantInput = z.object({
 export const productInput = z
   .object({
     name: z.string().trim().min(2, "Product name is needed").max(120, "Keep the name under 120 characters"),
+    isActive: z.boolean().default(true),
     categoryId: z
       .string()
       .trim()

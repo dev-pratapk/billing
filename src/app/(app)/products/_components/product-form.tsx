@@ -10,12 +10,36 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createProduct } from "../actions";
+import { createProduct, updateProduct } from "../actions";
 
 type Category = { id: string; name: string };
 
+export type ProductFormInitial = {
+  id: string;
+  name: string;
+  categoryId: string | null;
+  description: string | null;
+  isActive: boolean;
+  variants: {
+    id: string;
+    sku: string;
+    size: string | null;
+    color: string | null;
+    mrp: string | null;
+    sellingPrice: string;
+    costPrice: string | null;
+    stockQty: number;
+    lowStockThreshold: number | null;
+    isActive: boolean;
+  }[];
+};
+
 type VariantRow = {
   key: number;
+  id: string; // "" for a new row
+  sku: string;
+  stockQty: number | null;
+  isActive: boolean;
   size: string;
   color: string;
   mrp: string;
@@ -27,6 +51,10 @@ type VariantRow = {
 
 const blankVariant = (key: number): VariantRow => ({
   key,
+  id: "",
+  sku: "",
+  stockQty: null,
+  isActive: true,
   size: "",
   color: "",
   mrp: "",
@@ -36,17 +64,42 @@ const blankVariant = (key: number): VariantRow => ({
   lowStockThreshold: "",
 });
 
-export function ProductForm({ categories }: { categories: Category[] }) {
+export function ProductForm({
+  categories,
+  initial,
+}: {
+  categories: Category[];
+  initial?: ProductFormInitial;
+}) {
+  const editing = Boolean(initial);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [description, setDescription] = useState("");
-  const [nextKey, setNextKey] = useState(2);
-  const [variants, setVariants] = useState<VariantRow[]>([blankVariant(1)]);
+  const [name, setName] = useState(initial?.name ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [productActive, setProductActive] = useState(initial?.isActive ?? true);
+  const [nextKey, setNextKey] = useState(100);
+  const [variants, setVariants] = useState<VariantRow[]>(
+    initial
+      ? initial.variants.map((v, i) => ({
+          key: i + 1,
+          id: v.id,
+          sku: v.sku,
+          stockQty: v.stockQty,
+          isActive: v.isActive,
+          size: v.size ?? "",
+          color: v.color ?? "",
+          mrp: v.mrp ?? "",
+          sellingPrice: v.sellingPrice,
+          costPrice: v.costPrice ?? "",
+          openingStock: "",
+          lowStockThreshold: v.lowStockThreshold?.toString() ?? "",
+        }))
+      : [blankVariant(1)],
+  );
 
-  function updateVariant(key: number, field: keyof VariantRow, value: string) {
+  function updateVariant(key: number, field: keyof VariantRow, value: string | boolean) {
     setVariants((rows) => rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
   }
 
@@ -66,25 +119,29 @@ export function ProductForm({ categories }: { categories: Category[] }) {
       name,
       categoryId,
       description,
+      isActive: productActive,
       variants: variants.map((v) => ({
+        id: v.id,
+        isActive: v.isActive,
         size: v.size,
         color: v.color,
         mrp: v.mrp,
         sellingPrice: v.sellingPrice,
         costPrice: v.costPrice,
-        openingStock: v.openingStock,
+        openingStock: editing ? "" : v.openingStock,
         lowStockThreshold: v.lowStockThreshold,
       })),
     });
     startTransition(async () => {
-      const res = await createProduct(payload);
-      if (!res.ok) {
-        setError(res.error);
-        return;
+      if (initial) {
+        const res = await updateProduct(initial.id, payload);
+        if (!res.ok) return setError(res.error);
+        toast.success(`${name.trim()} saved`);
+      } else {
+        const res = await createProduct(payload);
+        if (!res.ok) return setError(res.error);
+        toast.success(`${name.trim()} saved`, { description: `Barcodes: ${res.skus.join(", ")}` });
       }
-      toast.success(`${name.trim()} saved`, {
-        description: `Barcodes: ${res.skus.join(", ")}`,
-      });
       router.push("/products");
       router.refresh();
     });
@@ -138,6 +195,17 @@ export function ProductForm({ categories }: { categories: Category[] }) {
             maxLength={500}
           />
         </div>
+        {editing && (
+          <label className="flex items-center gap-3 text-base">
+            <input
+              type="checkbox"
+              checked={productActive}
+              onChange={(e) => setProductActive(e.target.checked)}
+              className="size-5"
+            />
+            Show in product list and billing
+          </label>
+        )}
       </section>
 
       <section className="space-y-4">
@@ -147,44 +215,26 @@ export function ProductForm({ categories }: { categories: Category[] }) {
         </div>
 
         {variants.map((v, i) => (
-          <div key={v.key} className="space-y-4 rounded-xl border bg-card p-4">
-            <div className="flex items-center justify-between">
-              <p className="font-medium">Variant {i + 1}</p>
-              {variants.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-10"
-                  aria-label={`Remove variant ${i + 1}`}
-                  onClick={() => removeVariant(v.key)}
-                >
-                  <Trash2 className="size-5" />
-                  Remove
-                </Button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Colour" value={v.color} onChange={(x) => updateVariant(v.key, "color", x)} placeholder="Red" />
-              <Field label="Size (optional)" value={v.size} onChange={(x) => updateVariant(v.key, "size", x)} placeholder="Free / M" />
-              <Field label="Selling price ₹ *" value={v.sellingPrice} onChange={(x) => updateVariant(v.key, "sellingPrice", x)} inputMode="decimal" required />
-              <Field label="MRP ₹" value={v.mrp} onChange={(x) => updateVariant(v.key, "mrp", x)} inputMode="decimal" />
-              <Field label="Cost price ₹" value={v.costPrice} onChange={(x) => updateVariant(v.key, "costPrice", x)} inputMode="decimal" />
-              <Field label="Opening stock" value={v.openingStock} onChange={(x) => updateVariant(v.key, "openingStock", x)} inputMode="numeric" />
-              <Field label="Low-stock alert at" value={v.lowStockThreshold} onChange={(x) => updateVariant(v.key, "lowStockThreshold", x)} inputMode="numeric" placeholder="Shop default" />
-            </div>
-          </div>
+          <VariantCard
+            key={v.key}
+            index={i}
+            row={v}
+            editing={editing}
+            canRemove={variants.length > 1 && !v.id}
+            onChange={(field, value) => updateVariant(v.key, field, value)}
+            onRemove={() => removeVariant(v.key)}
+          />
         ))}
 
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 w-full text-base"
-          onClick={addVariant}
-        >
+        <Button type="button" variant="outline" className="h-12 w-full text-base" onClick={addVariant}>
           <Plus className="size-5" />
           Add another size or colour
         </Button>
+        {editing && (
+          <p className="text-sm text-muted-foreground">
+            Stock is changed on the Stock screen, so every change is recorded. A new size or colour starts at 0.
+          </p>
+        )}
       </section>
 
       {error && (
@@ -193,15 +243,79 @@ export function ProductForm({ categories }: { categories: Category[] }) {
         </p>
       )}
 
-      <div className="sticky bottom-20 md:bottom-4 flex gap-3 rounded-xl bg-background/95 p-2 backdrop-blur">
+      <div className="sticky bottom-20 flex gap-3 rounded-xl bg-background/95 p-2 backdrop-blur md:bottom-4">
         <Button type="button" variant="outline" className="h-14 flex-1 text-base" onClick={() => router.push("/products")}>
           Cancel
         </Button>
         <Button type="submit" className="h-14 flex-1 text-base" disabled={pending}>
-          {pending ? "Saving…" : "Save product"}
+          {pending ? "Saving…" : editing ? "Save changes" : "Save product"}
         </Button>
       </div>
     </form>
+  );
+}
+
+function VariantCard({
+  index,
+  row,
+  editing,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  row: VariantRow;
+  editing: boolean;
+  canRemove: boolean;
+  onChange: (field: keyof VariantRow, value: string | boolean) => void;
+  onRemove: () => void;
+}) {
+  const isExisting = Boolean(row.id);
+  return (
+    <div className={`space-y-4 rounded-xl border bg-card p-4 ${row.isActive ? "" : "opacity-60"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">
+          Variant {index + 1}
+          {isExisting && <span className="ml-2 font-mono text-xs text-muted-foreground">{row.sku}</span>}
+        </p>
+        {isExisting && editing ? (
+          <label className="flex items-center gap-2 text-base">
+            <input
+              type="checkbox"
+              checked={row.isActive}
+              onChange={(e) => onChange("isActive", e.target.checked)}
+              className="size-5"
+            />
+            Selling
+          </label>
+        ) : (
+          canRemove && (
+            <Button type="button" variant="ghost" className="h-10" aria-label={`Remove variant ${index + 1}`} onClick={onRemove}>
+              <Trash2 className="size-5" />
+              Remove
+            </Button>
+          )
+        )}
+      </div>
+
+      {isExisting && row.stockQty !== null && (
+        <p className="text-base">
+          In stock: <span className="font-semibold tabular-nums">{row.stockQty} pcs</span>
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Colour" value={row.color} onChange={(x) => onChange("color", x)} placeholder="Red" />
+        <Field label="Size (optional)" value={row.size} onChange={(x) => onChange("size", x)} placeholder="Free / M" />
+        <Field label="Selling price ₹ *" value={row.sellingPrice} onChange={(x) => onChange("sellingPrice", x)} inputMode="decimal" required />
+        <Field label="MRP ₹" value={row.mrp} onChange={(x) => onChange("mrp", x)} inputMode="decimal" />
+        <Field label="Cost price ₹" value={row.costPrice} onChange={(x) => onChange("costPrice", x)} inputMode="decimal" />
+        {!editing && (
+          <Field label="Opening stock" value={row.openingStock} onChange={(x) => onChange("openingStock", x)} inputMode="numeric" />
+        )}
+        <Field label="Low-stock alert at" value={row.lowStockThreshold} onChange={(x) => onChange("lowStockThreshold", x)} inputMode="numeric" placeholder="Shop default" />
+      </div>
+    </div>
   );
 }
 
