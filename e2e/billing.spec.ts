@@ -183,8 +183,9 @@ test.describe("P2-02..P2-05 billing", () => {
     await page.getByRole("button", { name: new RegExp(`Remove ${name}`) }).click();
     await expect(page.getByText("Scan an item, or search for one above.")).toBeVisible();
 
-    // Escape clears a bill with items, after confirming
+    // Escape clears a bill with items, after confirming (wait for the scan to land first)
     await scan(page, sku);
+    await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
     page.once("dialog", (d) => d.accept());
     await page.locator("body").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("Escape");

@@ -1,6 +1,6 @@
 {
   "_rules": "One feature at a time, in order, within the current phase. Only change `passes` and `notes`. Never delete or reword features or steps. A feature passes only when every step is demonstrably true and scripts/verify.sh passes.",
-  "current_phase": 4,
+  "current_phase": 5,
   "features": [
     {
       "id": "P0-01",
@@ -373,8 +373,8 @@
         "Date filter: Today / This week / This month / Custom, in Asia/Kolkata",
         "Numbers come from SQL aggregates, not client-side sums"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/phase5.spec.ts: cards move when a bill is saved (count checked relative, since tests run in parallel), 30-day sales chart renders, This month / This week / custom dates change the page, top 10 products, payment split, category sales, low-stock and negative-stock lists ('Fix stock'). Numbers come from SQL aggregates on paid bills."
     },
     {
       "id": "P5-02",
@@ -384,8 +384,8 @@
       "steps": [
         "Top 10 products (qty and ₹), low-stock items, negative-stock items ('fix stock'), top customers"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: top 10 products, top customers heading, low-stock count and rows, negative-stock alert (Fix stock). Lists are capped at 50 low-stock rows (sorted by stock)."
     },
     {
       "id": "P5-03",
@@ -397,8 +397,8 @@
         "Settings > Backup downloads all data as a zip",
         "Export routes require login"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: bills CSV (filtered by IST dates), items CSV, stock CSV, full backup zip with one CSV per table (no login secrets), and all export routes return 401 when logged out. Excel reads the BOM; text cells starting with = + - @ are neutralised."
     }
   ]
 }

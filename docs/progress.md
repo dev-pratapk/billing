@@ -5,6 +5,23 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 5: dashboard, exports, backup
+
+- Dashboard /dashboard: cards (today's sales and bills, this month, average bill), 30-day sales line,
+  payment split and category sales (bars with values and table views), top 10 products, top customers,
+  low stock and negative stock. Range: today, this week, this month, custom Kolkata dates.
+  Numbers are SQL aggregates on paid bills only (src/lib/dashboard/queries.ts).
+- Exports (login required): /api/export/bills, /api/export/items (IST date range), /api/export/stock,
+  /api/export/backup (zip, one CSV per table, README; no login secrets). Links on Settings.
+- Charts: recharts, client-only. Palette checked with the dataviz validator: the light palette passes
+  every hard gate and gives a contrast WARN, so every chart has value labels and a table view.
+- Verified on the Workers preview: 63 unit (CSV escaping, Kolkata boundaries, day helpers), 81 e2e
+  (desktop + Pixel 7) in a clean run.
+- Fixed while testing: a billing keyboard test raced with the scan result (now waits for the item).
+- Worker script size: check before the next deploy (recharts is client-only, not in the Worker).
+- Next: P4-01 decision (WhatsApp button per bill on the customer page), then deployment steps
+  with the user (Neon dev branch, Cloudflare account, phone checks).
+
 ## 2026-12-01 · Phase 4: customers and bill history
 
 - docs/phase-4-plan.md. Customers: list with search (name, phone), profile with totals and bill list.

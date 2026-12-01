@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { listCategories } from "@/lib/products/queries";
 import { getShopSettings } from "@/lib/shop/settings";
+import { Button } from "@/components/ui/button";
 import { CategoryManager } from "./_components/category-manager";
 import { ShopForm } from "./_components/shop-form";
 
@@ -26,9 +27,22 @@ export default async function SettingsPage() {
         <CategoryManager categories={categories} />
       </section>
 
-      <section className="mt-10 rounded-xl border border-dashed p-6 text-center text-muted-foreground">
-        <p className="font-medium text-foreground">Logo and backup</p>
-        <p className="mt-1">Coming later in Phase 1 (logo) and Phase 5 (backup).</p>
+      <section className="mt-10 space-y-4">
+        <h2 className="text-lg font-semibold">Export and backup</h2>
+        <p className="text-sm text-muted-foreground">Files open in Excel or Google Sheets. Bills and items use the dates you choose (IST days).</p>
+        <form action="/api/export/bills" method="get" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]">
+          <label className="space-y-1 text-sm"><span className="font-medium">From</span><input type="date" name="from" className="h-12 w-full rounded-lg border bg-background px-3 text-base" /></label>
+          <label className="space-y-1 text-sm"><span className="font-medium">To</span><input type="date" name="to" className="h-12 w-full rounded-lg border bg-background px-3 text-base" /></label>
+          <div className="flex flex-wrap items-end gap-2">
+            <Button type="submit" variant="outline" className="h-12 text-base">Bills CSV</Button>
+            <Button type="submit" variant="outline" className="h-12 text-base" formAction="/api/export/items">Items CSV</Button>
+          </div>
+        </form>
+        <div className="flex flex-wrap gap-3">
+          <a href="/api/export/stock" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Stock CSV</a>
+          <a href="/api/export/backup" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Full backup (zip)</a>
+        </div>
+        <p className="text-sm text-muted-foreground">The backup holds every table as CSV. Keep a copy somewhere safe, for example Google Drive.</p>
       </section>
     </>
   );
