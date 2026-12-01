@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
+import { getBillDocument } from "@/lib/billing/document";
+import { formatPaise } from "@/lib/billing/money";
+import { BillActions } from "../_components/bill-actions";
+
+export const metadata: Metadata = { title: "Bill" };
+
+const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const paise = (v: string) => formatPaise(Math.round(Number(v) * 100));
+
+export default async function BillDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const doc = await getBillDocument(id);
+  if (!doc) notFound();
+
+  return (
+    <>
+      <Link href="/bills" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-5" /> Bills
+      </Link>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <PageHeader title={doc.invoiceNo} description={when.format(new Date(doc.invoiceDate))} />
+        {doc.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="mb-3 text-lg font-semibold">Items</h2>
+          <ul className="divide-y">
+            {doc.items.map((it, i) => (
+              <li key={i} className="flex items-start justify-between gap-3 py-3 text-base">
+                <div className="min-w-0">
+                  <p className="truncate">{it.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {it.qty} × {paise(it.rate)}
+                    {Number(it.discountAmount) > 0 && ` · discount ${paise(it.discountAmount)}`}
+                  </p>
+                </div>
+                <p className="shrink-0 tabular-nums">{paise(it.lineTotal)}</p>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-4 space-y-1 border-t pt-4 text-base">
+            <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">{paise(doc.subtotal)}</dd></div>
+            {Number(doc.billDiscountAmount) > 0 && (
+              <div className="flex justify-between"><dt className="text-muted-foreground">Bill discount</dt><dd className="tabular-nums">− {paise(doc.billDiscountAmount)}</dd></div>
+            )}
+            {Number(doc.roundOff) !== 0 && (
+              <div className="flex justify-between"><dt className="text-muted-foreground">Round off</dt><dd className="tabular-nums">{paise(doc.roundOff)}</dd></div>
+            )}
+            <div className="flex justify-between text-lg font-semibold"><dt>Grand total</dt><dd className="tabular-nums">{paise(doc.grandTotal)}</dd></div>
+            {Number(doc.saved) > 0 && (
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><dt>You saved</dt><dd className="tabular-nums">{paise(doc.saved)}</dd></div>
+            )}
+            <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt><dd className="uppercase">{doc.paymentMode}</dd></div>
+          </dl>
+        </section>
+
+        <aside className="space-y-6">
+          <section className="space-y-2 rounded-xl border bg-card p-4">
+            <h2 className="text-lg font-semibold">Customer</h2>
+            {doc.customer ? (
+              <>
+                <p className="text-base">{doc.customer.name ?? "No name"}</p>
+                {doc.customer.phone && <p className="text-base tabular-nums">{doc.customer.phone}</p>}
+              </>
+            ) : (
+              <p className="text-muted-foreground">Walk-in</p>
+            )}
+          </section>
+          <BillActions
+            invoiceId={doc.invoiceId}
+            invoiceNo={doc.invoiceNo}
+            status={doc.status}
+            customerPhone={doc.customer?.phone ?? null}
+            hasPdf={Boolean(doc.pdfKey)}
+            shareToken={doc.shareToken}
+          />
+        </aside>
+      </div>
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 {
   "_rules": "One feature at a time, in order, within the current phase. Only change `passes` and `notes`. Never delete or reword features or steps. A feature passes only when every step is demonstrably true and scripts/verify.sh passes.",
-  "current_phase": 3,
+  "current_phase": 4,
   "features": [
     {
       "id": "P0-01",
@@ -347,7 +347,7 @@
         "Profile shows details, total spent, number of bills, last visit, bill list with WhatsApp button"
       ],
       "passes": false,
-      "notes": ""
+      "notes": "Built and tested: search by name or phone, total spent (cancelled bills excluded), bill count, last visit, profile with bill list (e2e). NOT done as written: the profile list has no WhatsApp button per bill; WhatsApp is on each bill's page. Decide with the owner whether to add it to the list."
     },
     {
       "id": "P4-02",
@@ -359,8 +359,8 @@
         "Open a bill: re-download PDF, resend WhatsApp, reprint",
         "Cancel with confirmation; stock is restored and the bill shows 'Cancelled'"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: payment and status filters, date range (Kolkata days), open a bill, download PDF, resend on WhatsApp from the bill page (popup with number and bill link), cancel with confirmation (stock back, CANCELLED, still listed). Print buttons use the same PDFs; the print dialog itself is not automated."
     },
     {
       "id": "P5-01",

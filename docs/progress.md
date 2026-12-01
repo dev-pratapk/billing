@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 4: customers and bill history
+
+- docs/phase-4-plan.md. Customers: list with search (name, phone), profile with totals and bill list.
+  Bills: list with filters (date range in Kolkata days, payment, status, name/phone/bill no.), bill
+  detail with download, print A4 / 80 mm, resend on WhatsApp (stores the PDF first if needed), cancel.
+- Cancel calls `cancel_invoice` (stock back, logged). Cancelled bills stay listed, marked CANCELLED.
+- Shared browser helpers in src/lib/bill-pdf/client.ts (download, print, upload).
+- Verified on the Workers preview: 59 unit (incl. Kolkata day boundaries), 71 e2e (desktop + Pixel 7),
+  plus the date-filter and resend check added afterwards (desktop).
+- features.json: P4-02 passing. P4-01 NOT passing: the profile list has no WhatsApp button per bill as
+  the plan says. The owner should decide whether to add it.
+- Next: Phase 5 (dashboard, CSV export, backup), after P4-01 is decided.
+
 ## 2026-12-01 · Phase 3: bill PDF, public link, WhatsApp, print
 
 - docs/phase-3-plan.md. Bill PDF in the browser with jspdf: A4 and 80 mm (src/lib/bill-pdf/render.ts).

@@ -1,0 +1,134 @@
+import "server-only";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, sum, max } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { istDayEnd, istDayStart } from "./dates";
+
+const { customers, invoices, invoiceItems } = schema;
+
+const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+export type CustomerRow = {
+  id: string;
+  name: string | null;
+  phone: string;
+  billCount: number;
+  totalSpent: string;
+  lastVisit: Date | null;
+};
+
+/** Customers with their paid-bill totals. Cancelled bills are not counted. */
+export async function listCustomers(q: string): Promise<CustomerRow[]> {
+  const term = q.trim();
+  const rows = await getDb()
+    .select({
+      id: customers.id,
+      name: customers.name,
+      phone: customers.phone,
+      billCount: count(invoices.id),
+      totalSpent: sum(invoices.grandTotal),
+      lastVisit: max(invoices.invoiceDate),
+    })
+    .from(customers)
+    .leftJoin(invoices, and(eq(invoices.customerId, customers.id), eq(invoices.status, "paid")))
+    .where(
+      term
+        ? or(ilike(customers.name, like(term)), sql`${customers.phone} like ${like(term)}`)
+        : undefined,
+    )
+    .groupBy(customers.id)
+    .orderBy(sql`max(${invoices.invoiceDate}) desc nulls last`, asc(customers.name))
+    .limit(200);
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    phone: r.phone,
+    billCount: Number(r.billCount),
+    totalSpent: String(r.totalSpent ?? "0.00"),
+    lastVisit: r.lastVisit,
+  }));
+}
+
+export async function getCustomerProfile(id: string) {
+  const db = getDb();
+  const [c] = await db.select().from(customers).where(eq(customers.id, id)).limit(1);
+  if (!c) return null;
+  const [agg] = await db
+    .select({ billCount: count(invoices.id), totalSpent: sum(invoices.grandTotal), lastVisit: max(invoices.invoiceDate) })
+    .from(invoices)
+    .where(and(eq(invoices.customerId, id), eq(invoices.status, "paid")));
+  return {
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    address: c.address,
+    notes: c.notes,
+    billCount: Number(agg?.billCount ?? 0),
+    totalSpent: String(agg?.totalSpent ?? "0.00"),
+    lastVisit: agg?.lastVisit ?? null,
+  };
+}
+
+export type BillFilters = {
+  from?: string; // YYYY-MM-DD, Kolkata
+  to?: string;
+  paymentMode?: string;
+  status?: string;
+  customerId?: string;
+  q?: string; // customer name, phone or bill number
+};
+
+export type BillRow = {
+  id: string;
+  invoiceNo: string;
+  invoiceDate: Date;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  grandTotal: string;
+  paymentMode: string;
+  status: string;
+};
+
+export async function listBills(f: BillFilters): Promise<BillRow[]> {
+  const conds = [];
+  const from = f.from ? istDayStart(f.from) : null;
+  const to = f.to ? istDayEnd(f.to) : null;
+  if (from) conds.push(gte(invoices.invoiceDate, from));
+  if (to) conds.push(lte(invoices.invoiceDate, to));
+  if (f.paymentMode && ["cash", "upi", "card", "mixed"].includes(f.paymentMode)) conds.push(eq(invoices.paymentMode, f.paymentMode));
+  if (f.status === "paid" || f.status === "cancelled") conds.push(eq(invoices.status, f.status));
+  if (f.customerId) conds.push(eq(invoices.customerId, f.customerId));
+  if (f.q?.trim()) {
+    const p = like(f.q.trim());
+    conds.push(or(ilike(customers.name, p), sql`${customers.phone} like ${p}`, ilike(invoices.invoiceNo, p))!);
+  }
+  return getDb()
+    .select({
+      id: invoices.id,
+      invoiceNo: invoices.invoiceNo,
+      invoiceDate: invoices.invoiceDate,
+      customerId: invoices.customerId,
+      customerName: customers.name,
+      customerPhone: customers.phone,
+      grandTotal: invoices.grandTotal,
+      paymentMode: invoices.paymentMode,
+      status: invoices.status,
+    })
+    .from(invoices)
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(desc(invoices.invoiceDate), desc(invoices.invoiceNo))
+    .limit(200);
+}
+
+/** Number of items on each of these bills (for the list). */
+export async function itemCounts(invoiceIds: string[]): Promise<Record<string, number>> {
+  if (invoiceIds.length === 0) return {};
+  const rows = await getDb()
+    .select({ invoiceId: invoiceItems.invoiceId, n: count() })
+    .from(invoiceItems)
+    .where(inArray(invoiceItems.invoiceId, invoiceIds))
+    .groupBy(invoiceItems.invoiceId);
+  return Object.fromEntries(rows.map((r) => [r.invoiceId, Number(r.n)]));
+}
+

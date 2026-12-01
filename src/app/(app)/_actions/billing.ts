@@ -219,3 +219,19 @@ export async function markWhatsAppSent(invoiceId: string): Promise<ActionResult>
     return { ok: false, error: dbErrorMessage(err) };
   }
 }
+
+/** Cancels a bill: marks it cancelled, puts stock back and logs it. The bill is kept, never deleted. */
+export async function cancelBill(invoiceId: string): Promise<ActionResult> {
+  const user = await requireUserOrThrow();
+  if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
+  try {
+    await callSql(sql`select cancel_invoice(${invoiceId}::uuid, ${user.id})`);
+    revalidatePath("/bills");
+    revalidatePath("/customers");
+    revalidatePath("/products");
+    revalidatePath(`/bills/${invoiceId}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
+}

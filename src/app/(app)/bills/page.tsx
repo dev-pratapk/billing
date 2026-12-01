@@ -1,13 +1,96 @@
 import type { Metadata } from "next";
-import { ComingSoon, PageHeader } from "@/components/page-header";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/page-header";
+import { istToday } from "@/lib/billing/dates";
+import { itemCounts, listBills } from "@/lib/billing/history";
+import { formatPaise } from "@/lib/billing/money";
 
 export const metadata: Metadata = { title: "Bills" };
 
-export default function Page() {
+const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export default async function BillsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string; pay?: string; status?: string; q?: string }>;
+}) {
+  const sp = await searchParams;
+  const from = sp.from && DATE.test(sp.from) ? sp.from : "";
+  const to = sp.to && DATE.test(sp.to) ? sp.to : "";
+  const filters = { from, to, paymentMode: sp.pay ?? "", status: sp.status ?? "", q: sp.q ?? "" };
+  const bills = await listBills(filters);
+  const counts = await itemCounts(bills.map((b) => b.id));
+  const today = istToday();
+
   return (
     <>
-      <PageHeader title="Bills" description="All saved bills." />
-      <ComingSoon phase="Phase 4">Filter, reprint, resend on WhatsApp or cancel bills.</ComingSoon>
+      <PageHeader title="Bills" description="Every bill, newest first. Open one to print, resend or cancel." />
+
+      <form className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">From</span>
+          <Input type="date" name="from" defaultValue={from} max={today} className="h-12 text-base" />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">To</span>
+          <Input type="date" name="to" defaultValue={to} max={today} className="h-12 text-base" />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Payment</span>
+          <select name="pay" defaultValue={filters.paymentMode} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
+            <option value="">All</option>
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="card">Card</option>
+          </select>
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Status</span>
+          <select name="status" defaultValue={filters.status} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
+            <option value="">All</option>
+            <option value="paid">Paid</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </label>
+        <label className="space-y-1 text-sm lg:col-span-1">
+          <span className="font-medium">Name, phone or bill no.</span>
+          <Input name="q" defaultValue={filters.q} className="h-12 text-base" />
+        </label>
+        <div className="flex items-end gap-2">
+          <Button type="submit" className="h-12 flex-1 text-base">Show</Button>
+          <Link href="/bills" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Clear</Link>
+        </div>
+      </form>
+
+      {bills.length === 0 ? (
+        <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">No bills match these filters.</p>
+      ) : (
+        <ul className="divide-y rounded-xl border bg-card">
+          {bills.map((b) => (
+            <li key={b.id}>
+              <Link href={`/bills/${b.id}`} className="flex items-center justify-between gap-3 p-4 hover:bg-muted">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    <span className="tabular-nums">{b.invoiceNo}</span>
+                    {b.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
+                  </p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {when.format(b.invoiceDate)} · {b.customerName ?? b.customerPhone ?? "Walk-in"} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}
+                  </p>
+                </div>
+                <p className={`shrink-0 text-right text-lg font-semibold tabular-nums ${b.status === "cancelled" ? "text-muted-foreground line-through" : ""}`}>
+                  {formatPaise(Math.round(Number(b.grandTotal) * 100))}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {bills.length === 200 && <p className="mt-3 text-sm text-muted-foreground">Showing the first 200. Narrow the dates to see more.</p>}
     </>
   );
 }
