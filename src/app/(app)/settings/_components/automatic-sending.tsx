@@ -21,13 +21,7 @@ const KINDS = {
     title: "WhatsApp sender",
     icon: MessageCircle,
     defaultName: "WhatsApp sender",
-    what: "Sends each bill PDF to the customer on WhatsApp from the shop number, right after Save. Runs on the server.",
-  },
-  print: {
-    title: "Counter printer",
-    icon: Printer,
-    defaultName: "Counter laptop",
-    what: "Prints each bill on the counter printer with no print window, even for bills made on a phone. Runs on the Windows laptop.",
+    what: "Sends each bill's message with its link to the customer on WhatsApp from the shop number, right after Save. Runs on the server.",
   },
 } as const;
 
@@ -58,7 +52,7 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        {(["whatsapp", "print"] as const).map((kind) => (
+        {(["whatsapp"] as const).map((kind) => (
           <AgentCard
             key={kind}
             kind={kind}
@@ -83,6 +77,7 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
             }
           />
         ))}
+        <PrintingHelp />
       </div>
 
       {status.failed.length > 0 && (
@@ -92,7 +87,7 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
             {status.failed.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 text-sm">
-                  <Link href={`/bills/${f.invoiceId}`} className="font-medium underline">{f.invoiceNo}</Link> · {f.kind === "print" ? "Print" : "WhatsApp"} ·{" "}
+                  <Link href={`/bills/${f.invoiceId}`} className="font-medium underline">{f.invoiceNo}</Link> · WhatsApp ·{" "}
                   {f.lastError ?? "failed"}
                 </span>
                 <Button
@@ -118,6 +113,29 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
   );
 }
 
+/** Printing happens in the browser on the counter laptop (ADR 0019). How to drop the print window. */
+function PrintingHelp() {
+  return (
+    <section aria-label="Printing" className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <Printer className="mt-0.5 size-6 shrink-0 text-primary" />
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-base font-semibold">Printing</h3>
+          <p className="text-sm text-muted-foreground">
+            With &quot;Print bill&quot; ticked, the bill prints on this laptop right after Save. To print with no print window:
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>Set the bill printer as the default printer in Windows.</li>
+            <li>Right-click the Chrome shortcut → Properties. At the end of Target add a space and <code className="rounded bg-muted px-1">--kiosk-printing</code>, then OK.</li>
+            <li>Close every Chrome window and open Chrome from that shortcut.</li>
+          </ol>
+          <p className="text-sm text-muted-foreground">Bills made on a phone don&apos;t print at the counter; print them from the bill page.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function AgentCard({
   kind,
   agents,
@@ -127,7 +145,7 @@ function AgentCard({
   onCreate,
   onTurnOff,
 }: {
-  kind: AgentView["kind"];
+  kind: keyof typeof KINDS;
   agents: AgentView[];
   waiting: number;
   token: string | null;
@@ -165,7 +183,7 @@ function AgentCard({
           )}
           {waiting > 0 && (
             <p className="text-sm">
-              {waiting} bill{waiting === 1 ? "" : "s"} waiting{!agent.online ? ` (the ${kind === "print" ? "laptop" : "sender"} is off)` : ""}.
+              {waiting} bill{waiting === 1 ? "" : "s"} waiting{!agent.online ? " (the sender is off)" : ""}.
             </p>
           )}
           <Button
@@ -198,7 +216,7 @@ function AgentCard({
 
       {token && (
         <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-          <p className="text-sm font-medium">Login key for the {kind === "print" ? "laptop" : "server"}. Copy it now: it is shown only once.</p>
+          <p className="text-sm font-medium">Login key for the server. Copy it now: it is shown only once.</p>
           <div className="flex gap-2">
             <Input readOnly value={token} aria-label="Agent login key" className="h-12 font-mono text-sm" onFocus={(e) => e.target.select()} />
             <Button

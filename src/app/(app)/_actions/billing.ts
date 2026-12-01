@@ -154,20 +154,18 @@ export async function markBillChecked(invoiceId: string): Promise<ActionResult> 
   return { ok: true };
 }
 
-/** Print again / send on WhatsApp again from the bill page (ADR 0018). */
-export async function queueBillAgain(input: { invoiceId: string; kind: "print" | "whatsapp"; size?: "a4" | "thermal80" }): Promise<ActionResult> {
+/** Send on WhatsApp again (automatic) from the bill page (ADR 0018). */
+export async function queueBillAgain(input: { invoiceId: string; kind: "whatsapp" }): Promise<ActionResult> {
   const user = await requireUserOrThrow();
-  const parsed = z
-    .object({ invoiceId: z.uuid(), kind: z.enum(["print", "whatsapp"]), size: z.enum(["a4", "thermal80"]).optional() })
-    .safeParse(input);
+  const parsed = z.object({ invoiceId: z.uuid(), kind: z.literal("whatsapp") }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Bill not found." };
-  const { invoiceId, kind, size } = parsed.data;
+  const { invoiceId } = parsed.data;
   const [inv] = await getDb().select({ status: schema.invoices.status }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)).limit(1);
   if (!inv) return { ok: false, error: "Bill not found." };
   if (inv.status !== "paid") return { ok: false, error: "This bill is cancelled." };
   try {
-    const q = await enqueueBillJobs(invoiceId, kind === "print" ? { print: size ?? "thermal80" } : { whatsapp: true }, user.id);
-    if (kind === "whatsapp" && !q.whatsapp) return { ok: false, error: "This bill has no customer mobile number." };
+    const q = await enqueueBillJobs(invoiceId, { whatsapp: true }, user.id);
+    if (!q.whatsapp) return { ok: false, error: "This bill has no customer mobile number." };
     revalidatePath(`/bills/${invoiceId}`);
     return { ok: true };
   } catch (err) {

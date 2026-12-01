@@ -404,7 +404,7 @@ export const invoicePayments = pgTable(
 
 /**
  * A program that sends bills for the shop (ADR 0018): the WhatsApp sender on the server, or the
- * printer agent on the counter laptop. It logs in with a long random token (only its hash is kept).
+ * printer agent (removed in ADR 0019; old rows keep kind "print"). It logs in with a long random token (only its hash is kept).
  */
 export const agents = pgTable(
   "agents",

@@ -1,6 +1,6 @@
 # 0018 · Automatic print and WhatsApp after Save (agents)
 
-**Status:** Accepted (2026-12-01). Asked by the owner: "after a bill, the next bill at once; print and
+**Status:** Accepted (2026-12-01). Printing and the WhatsApp PDF changed by ADR 0019 (print in the browser, WhatsApp sends the link only). Asked by the owner: "after a bill, the next bill at once; print and
 WhatsApp happen by themselves; no page, no second tap; an unofficial WhatsApp library is fine."
 
 ## Context

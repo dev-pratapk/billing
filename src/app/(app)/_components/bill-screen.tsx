@@ -145,6 +145,8 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const [split, setSplit] = useState<Record<PayMode, string>>({ cash: "", upi: "", card: "" });
   const [error, setError] = useState<string | null>(null);
   const [lastBill, setLastBill] = useState<LastBill | null>(null);
+  // Saved bills being printed here and stored for the WhatsApp link, in the background (ADR 0019)
+  const [afterJobs, setAfterJobs] = useState<{ invoiceId: string; invoiceNo: string; print: "a4" | "thermal80" | null; thenHome: boolean }[]>([]);
   // An offline bill being printed on this laptop (through the offline screen's cached code)
   const [offlinePrint, setOfflinePrint] = useState<{ bill: OfflineBill; size: "a4" | "thermal80" } | null>(null);
   const after = useSyncExternalStore(subscribeAfterSave, afterSaveSnapshot, afterSaveServerSnapshot);
@@ -417,7 +419,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       billDiscountValue: billDiscountValueSend,
       paymentMode: payment,
       payments: payment === "mixed" ? parts.map((p) => ({ mode: p.mode, amount: paiseToDbString(p.amount) })) : undefined,
-      send: { print: after.print ? after.size : null, whatsapp: after.whatsapp },
+      send: { whatsapp: after.whatsapp },
       shown: {
         subtotal: paiseToDbString(calc.subtotal),
         grandTotal: paiseToDbString(calc.grandTotal),
@@ -471,7 +473,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             roundOff: calc.roundOff,
             grandTotal: calc.grandTotal,
           }));
-          // Printed here and now (the printer agent can't get it until the internet is back)
+          // Printed here and now, like online bills (ADR 0019)
           if (after.print) setOfflinePrint({ bill, size: after.size });
           setLastBill({
             invoiceId: null,
@@ -508,10 +510,12 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         return setError("Could not reach the server. Check the internet and tap Save again.");
       }
       if (!res.ok) return setError(res.error);
+      const job = { invoiceId: res.invoiceId, invoiceNo: res.invoiceNo, print: after.print ? after.size : null, thenHome: Boolean(exchange) };
+      setAfterJobs((js) => [...js, job]);
       if (exchange && "difference" in res) {
+        // Back to a new bill once the exchange bill is printed and stored
         const d = Math.round(Number(res.difference) * 100);
         toast.success(d >= 0 ? `Exchange saved. Customer pays ${inr(d)}.` : `Exchange saved. Give back ${inr(-d)}.`);
-        router.push("/");
         return;
       }
       // No success page: the next bill starts straight away; this one shows in the strip above
@@ -520,7 +524,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         invoiceNo: res.invoiceNo,
         grandTotal: Math.round(Number(res.grandTotal) * 100),
         offline: false,
-        printed: res.queued?.print ? "queued" : null,
+        printed: after.print ? "queued" : null,
         whatsapp: Boolean(res.queued?.whatsapp),
         noPhoneForWhatsApp: after.whatsapp && !res.queued?.whatsapp,
         negativeStock: res.negativeStock,
@@ -545,6 +549,18 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       )}
       <div className="space-y-5">
         {lastBill && <LastBillStrip bill={lastBill} onClose={() => setLastBill(null)} />}
+        {afterJobs.map((j) => (
+          <AfterSaveLazy
+            key={j.invoiceId}
+            invoiceId={j.invoiceId}
+            print={j.print}
+            onDone={({ printed }) => {
+              if (printed !== null) setLastBill((lb) => (lb && lb.invoiceNo === j.invoiceNo ? { ...lb, printed: printed ? "here" : "failed" } : lb));
+              setAfterJobs((js) => js.filter((x) => x.invoiceId !== j.invoiceId));
+              if (j.thenHome) router.push("/");
+            }}
+          />
+        ))}
         {offlinePrint && (
           <OfflineBillDoneLazy
             key={offlinePrint.bill.clientId}
@@ -950,6 +966,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     </div>
   );
 }
+
+/** Prints / stores the PDF after Save. Browser only (jspdf stays out of the Worker). */
+const AfterSaveLazy = dynamic(() => import("./after-save").then((m) => m.AfterSave), { ssr: false });
 
 /** Loaded only when the camera button is pressed, so the zxing code stays out of the first load. */
 const CameraScanner = dynamic(() => import("./camera-scanner").then((m) => m.CameraScanner), {

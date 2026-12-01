@@ -127,12 +127,15 @@ export async function jobPayload(
 ): Promise<{ doc: BillDocument; phone: string | null; message: string; pdfStored: boolean } | null> {
   const [doc, logo] = await Promise.all([getBillDocument(job.invoiceId), getLogoDataUrl()]);
   if (!doc) return null;
-  const message = fillTemplate(doc.whatsappTemplate, {
+  const billLink = doc.shareToken ? `${origin}/b/${doc.shareToken}` : "";
+  let message = fillTemplate(doc.whatsappTemplate, {
     name: doc.customer?.name ?? null,
     invoiceNo: doc.invoiceNo,
     grandTotal: doc.grandTotal,
-    billLink: doc.shareToken ? `${origin}/b/${doc.shareToken}` : "",
+    billLink,
   });
+  // The message is only text now (ADR 0019): the link is how the customer gets the bill
+  if (billLink && !message.includes(billLink)) message += `\nBill: ${billLink}`;
   return { doc: { ...doc, logo }, phone: doc.customer?.phone ?? null, message, pdfStored: Boolean(doc.pdfKey) };
 }
 
@@ -177,20 +180,16 @@ export async function retryJob(id: string): Promise<void> {
     .where(and(eq(schema.billJobs.id, id), eq(schema.billJobs.status, "failed")));
 }
 
-export type Queued = { print: boolean; whatsapp: boolean };
+export type Queued = { whatsapp: boolean };
 
 /**
- * Queues the automatic print / WhatsApp for a saved bill (ADR 0018). A failure here never
- * fails the sale: the bill is saved and can be sent again from its page.
+ * Queues the automatic WhatsApp for a saved bill (ADR 0018/0019). Printing happens in the browser
+ * on the counter laptop, not here. A failure never fails the sale: the bill can be sent from its page.
  */
-export async function queueAfterSave(
-  invoiceId: string,
-  send: { print: PrintSize | null; whatsapp: boolean } | undefined,
-  userId: string,
-): Promise<Queued | null> {
-  if (!send || (!send.print && !send.whatsapp)) return null;
+export async function queueAfterSave(invoiceId: string, send: { whatsapp: boolean } | undefined, userId: string): Promise<Queued | null> {
+  if (!send?.whatsapp) return null;
   try {
-    return await enqueueBillJobs(invoiceId, { print: send.print, whatsapp: send.whatsapp }, userId);
+    return { whatsapp: (await enqueueBillJobs(invoiceId, { whatsapp: true }, userId)).whatsapp };
   } catch {
     return null;
   }

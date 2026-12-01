@@ -1,20 +1,18 @@
 /**
- * VGR agent (ADR 0018). One program, two jobs; the login key decides which:
- *  - WhatsApp sender (on the server): sends each bill PDF to the customer.
- *  - Counter printer (on the Windows laptop): prints each bill with no print window.
+ * VGR WhatsApp sender (ADR 0018, 0019). Runs on a server; sends each bill's message with its link
+ * to the customer from the shop's WhatsApp. (Printing happens in the browser on the counter laptop.)
  * Settings (.env next to this program, or real environment variables):
  *   VGR_URL        the app's address, e.g. https://billing.example.com
  *   VGR_AGENT_KEY  the login key from Settings → Automatic print & WhatsApp
- *   PRINTER        (printer only) printer name; empty = default printer
- *   AUTH_DIR       (WhatsApp only) where the WhatsApp link is kept; default ./whatsapp-auth
- *   VGR_AGENT_FAKE_DIR  tests only: write PDFs to this folder instead of sending/printing
+ *   AUTH_DIR       where the WhatsApp link is kept; default ./whatsapp-auth
+ *   VGR_AGENT_FAKE_DIR  tests only: write the messages to this folder instead of sending
  */
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
 import { Api, type AgentState, type Job } from "./api";
 import { billPdf } from "./pdf";
-import { FinalError, pdfName, runOnce, type Worker } from "./runner";
+import { FinalError, runOnce, type Worker } from "./runner";
 
 config({ path: resolve(process.cwd(), ".env"), quiet: true });
 
@@ -52,9 +50,11 @@ async function whatsappWorker(): Promise<Worker> {
     if (wait > 0) await sleep(wait);
     lastSent = Date.now();
   };
-  const store = async (job: Job, pdf: Uint8Array) => {
-    // The bill link in the message needs the PDF stored in the app
-    if (!job.pdfStored) await api.storePdf(job.id, pdf).catch((e) => log(`${job.doc.invoiceNo}: PDF not stored for the link: ${e.message}`));
+  // The link in the message opens the bill PDF. The laptop stores it right after Save; if it
+  // could not (closed too soon), make and store it here so the link still works.
+  const store = async (job: Job) => {
+    if (job.pdfStored) return;
+    await api.storePdf(job.id, billPdf(job.doc, "a4")).catch((e) => log(`${job.doc.invoiceNo}: PDF not stored for the link: ${e.message}`));
   };
 
   if (FAKE) {
@@ -65,9 +65,7 @@ async function whatsappWorker(): Promise<Worker> {
       async handle(job) {
         if (!job.phone) throw new FinalError("No phone number on the bill");
         if (job.phone.endsWith("0000")) throw new FinalError(`${job.phone} is not on WhatsApp`);
-        const pdf = billPdf(job.doc, "a4");
-        await store(job, pdf);
-        await writeFile(join(FAKE, `${job.doc.invoiceNo}-whatsapp.pdf`), pdf);
+        await store(job);
         await appendFile(join(FAKE, "whatsapp.log"), JSON.stringify({ invoiceNo: job.doc.invoiceNo, phone: job.phone, message: job.message }) + "\n");
       },
     };
@@ -80,39 +78,9 @@ async function whatsappWorker(): Promise<Worker> {
     ready: () => wa.ready(),
     async handle(job) {
       if (!job.phone) throw new FinalError("No phone number on the bill");
-      const pdf = billPdf(job.doc, "a4");
-      await store(job, pdf);
+      await store(job);
       await pace();
-      await wa.sendPdf(job.phone, pdf, pdfName(job.doc.invoiceNo, job.doc.customer?.name), job.message);
-    },
-  };
-}
-
-async function printWorker(): Promise<Worker> {
-  const printer = process.env.PRINTER?.trim() || undefined;
-  if (FAKE) {
-    await mkdir(FAKE, { recursive: true });
-    setStatus({ state: "ready", detail: "Test mode (nothing is really printed)", qr: null });
-    return {
-      ready: () => true,
-      async handle(job) {
-        await writeFile(join(FAKE, `${job.doc.invoiceNo}-print-${job.printSize ?? "thermal80"}.pdf`), billPdf(job.doc, job.printSize ?? "thermal80"));
-      },
-    };
-  }
-  const { checkPrinter, printPdf } = await import("./printer");
-  let ok = false;
-  const check = async () => {
-    const c = await checkPrinter(printer).catch((e) => ({ ok: false as const, detail: String(e?.message ?? e) }));
-    ok = c.ok;
-    if (status.state !== (c.ok ? "ready" : "error") || status.detail !== c.detail) setStatus({ state: c.ok ? "ready" : "error", detail: c.detail, qr: null });
-  };
-  await check();
-  setInterval(() => void check(), 60_000);
-  return {
-    ready: () => ok,
-    async handle(job) {
-      await printPdf(billPdf(job.doc, job.printSize ?? "thermal80"), pdfName(job.doc.invoiceNo, null), printer);
+      await wa.sendText(job.phone, job.message);
     },
   };
 }
@@ -122,8 +90,12 @@ async function main() {
     console.error(`The app refused this agent: ${e.message}. Check VGR_URL and VGR_AGENT_KEY.`);
     process.exit(1);
   });
-  log(`Started as "${me.name}" (${me.kind === "print" ? "counter printer" : "WhatsApp sender"})`);
-  const worker = me.kind === "print" ? await printWorker() : await whatsappWorker();
+  if (me.kind !== "whatsapp") {
+    console.error("This key is for the old printer agent. Printing now happens in the browser (ADR 0019); make a WhatsApp sender key.");
+    process.exit(1);
+  }
+  log(`Started as "${me.name}" (WhatsApp sender)`);
+  const worker = await whatsappWorker();
   setInterval(() => void beat(), 20_000);
 
   let stop = false;
@@ -137,7 +109,7 @@ async function main() {
       log(`Could not get jobs: ${err instanceof Error ? err.message : err}`);
       await sleep(10_000);
     }
-    if (n === 0) await sleep(me.kind === "print" ? 2000 : 3000);
+    if (n === 0) await sleep(3000);
   }
   log("Stopped");
   process.exit(0);

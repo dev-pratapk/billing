@@ -29,7 +29,9 @@ const ONLINE_MS = 60_000;
 
 export async function sendingStatus(): Promise<SendingStatus> {
   await requireOwnerOrThrow();
-  const [agents, pending, failed] = await Promise.all([listAgents(), pendingCounts(), failedJobs()]);
+  const [all, pending, failed] = await Promise.all([listAgents(), pendingCounts(), failedJobs()]);
+  // Only the WhatsApp sender is used now; old printer agents and print jobs are left out (ADR 0019)
+  const agents = all.filter((a) => a.kind === "whatsapp");
   const now = Date.now();
   return {
     agents: agents.map((a) => ({
@@ -43,7 +45,7 @@ export async function sendingStatus(): Promise<SendingStatus> {
       qr: a.qr,
     })),
     pending,
-    failed,
+    failed: failed.filter((f) => f.kind === "whatsapp"),
   };
 }
 
@@ -51,7 +53,7 @@ export async function sendingStatus(): Promise<SendingStatus> {
 export async function createAgentLogin(input: { kind: string; name: string }): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
   await requireOwnerOrThrow();
   const parsed = z
-    .object({ kind: z.enum(["whatsapp", "print"]), name: z.string().trim().min(1, "Give it a name.").max(60) })
+    .object({ kind: z.literal("whatsapp"), name: z.string().trim().min(1, "Give it a name.").max(60) })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check." };
   const { token } = await createAgent(parsed.data.kind, parsed.data.name);

@@ -188,7 +188,7 @@ export async function syncBill(bill: OfflineBill, user: CurrentUser): Promise<Sy
       sql`select sync_offline_invoice(${JSON.stringify(payload)}::jsonb, ${createdBy}) as r`,
     );
     // WhatsApp goes when the bill reaches the server; it was printed on the laptop already (ADR 0018)
-    if (!row.r.duplicate && bill.send?.whatsapp) await queueAfterSave(row.r.id, { print: null, whatsapp: true }, createdBy);
+    if (!row.r.duplicate && bill.send?.whatsapp) await queueAfterSave(row.r.id, { whatsapp: true }, createdBy);
     return { ok: true, invoiceId: row.r.id, invoiceNo: row.r.invoice_no, duplicate: row.r.duplicate, needsReview: review.needsReview };
   } catch (err) {
     const message = dbErrorMessage(err);

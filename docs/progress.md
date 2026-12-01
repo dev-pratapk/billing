@@ -5,6 +5,17 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Print in the browser, WhatsApp link only (ADR 0019)
+
+- Owner: "just send the link, no PDF" and "why an agent to print?". Printer agent removed.
+- After Save, the laptop prints the bill itself in the background (print window skipped with Chrome
+  `--kiosk-printing`, steps in Settings) and stores the A4 PDF so the link works at once.
+- WhatsApp sender sends text only: the Settings message with the bill link (added if missing).
+- Removed: printer.ts, pdf-to-printer, install-windows.ps1, Counter printer card and buttons, print
+  jobs from Save. DB keeps the "print" kind for old rows.
+- Tests: e2e/auto-send.spec.ts now checks one print on the laptop, the message with the link, the
+  link opening the bill, not-on-WhatsApp, turning the sender off.
+
 ## 2026-12-01 · Automatic print and WhatsApp, no success page (ADR 0018)
 
 - Owner asked: next bill straight after Save; print and WhatsApp by themselves, no page, no second tap;

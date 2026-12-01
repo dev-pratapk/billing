@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { MessageCircle, Printer } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { queueBillAgain } from "../../_actions/billing";
@@ -32,18 +32,18 @@ function label(j: SendingJob) {
 export function BillSending({ invoiceId, jobs, canWhatsApp }: { invoiceId: string; jobs: SendingJob[]; canWhatsApp: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const again = (kind: "print" | "whatsapp", size?: "a4" | "thermal80") =>
+  const again = (kind: "whatsapp") =>
     start(async () => {
-      const r = await queueBillAgain({ invoiceId, kind, size });
+      const r = await queueBillAgain({ invoiceId, kind });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(kind === "print" ? "Sent to the counter printer" : "WhatsApp is on the way");
+      toast.success("WhatsApp is on the way");
       router.refresh();
     });
   return (
     <section aria-label="Automatic sending" className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="text-base font-semibold">Automatic print and WhatsApp</h2>
+      <h2 className="text-base font-semibold">Automatic WhatsApp</h2>
       {jobs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing printed or sent automatically for this bill.</p>
+        <p className="text-sm text-muted-foreground">Not sent automatically on WhatsApp yet.</p>
       ) : (
         <ul className="space-y-1 text-sm" aria-label="Sending history">
           {jobs.map((j) => (
@@ -53,19 +53,11 @@ export function BillSending({ invoiceId, jobs, canWhatsApp }: { invoiceId: strin
           ))}
         </ul>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="outline" className="h-12 text-base" disabled={pending} onClick={() => again("print", "thermal80")}>
-          <Printer className="size-5" /> Counter printer 80 mm
+      {canWhatsApp && (
+        <Button type="button" variant="outline" className="h-12 w-full text-base" disabled={pending} onClick={() => again("whatsapp")}>
+          <MessageCircle className="size-5" /> WhatsApp again (automatic)
         </Button>
-        <Button type="button" variant="outline" className="h-12 text-base" disabled={pending} onClick={() => again("print", "a4")}>
-          <Printer className="size-5" /> Counter printer A4
-        </Button>
-        {canWhatsApp && (
-          <Button type="button" variant="outline" className="col-span-2 h-12 text-base" disabled={pending} onClick={() => again("whatsapp")}>
-            <MessageCircle className="size-5" /> WhatsApp again (automatic)
-          </Button>
-        )}
-      </div>
+      )}
     </section>
   );
 }

@@ -699,7 +699,7 @@
         "The bill page shows the history and can print or send again"
       ],
       "passes": true,
-      "notes": "bill_jobs queue; offline prints once on the laptop. e2e/auto-send.spec.ts, offline.spec.ts."
+      "notes": "Prints in the browser right after Save (ADR 0019); WhatsApp queued only. Offline prints once on the laptop. e2e/auto-send.spec.ts, offline.spec.ts. Step 4 'print again': the bill page's Print A4 / 80 mm."
     },
     {
       "id": "P8-15",
@@ -712,7 +712,7 @@
         "Failed jobs are listed with Try again"
       ],
       "passes": true,
-      "notes": "Settings → Automatic print & WhatsApp; QR via heartbeat. e2e/auto-send.spec.ts."
+      "notes": "Settings → Automatic print & WhatsApp; QR via heartbeat. e2e/auto-send.spec.ts. The printer status in step 2 no longer applies: printing is in the browser (ADR 0019); Settings shows how to print without the print window."
     },
     {
       "id": "P8-16",
@@ -725,7 +725,7 @@
         "Starts by itself (systemd on the server, scheduled task on Windows); README explains setup"
       ],
       "passes": false,
-      "notes": "Agent runs in test mode in e2e/auto-send.spec.ts. Still to check by hand: link the shop WhatsApp by QR on the VPS and print on the Windows laptop (agent/README.md)."
+      "notes": "Changed by ADR 0019: only the WhatsApp sender remains (text with the bill link); the counter printer agent was removed, so step 2 and the Windows part of step 3 no longer apply. Sender runs in test mode in e2e/auto-send.spec.ts. Still to check by hand: link the shop WhatsApp by QR on the VPS."
     }
   ]
 }

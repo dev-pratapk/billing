@@ -66,14 +66,14 @@ export class WhatsApp {
     });
   }
 
-  /** Sends the bill PDF with the message as its caption. Throws FinalError when the number has no WhatsApp. */
-  async sendPdf(tenDigits: string, pdf: Uint8Array, fileName: string, caption: string): Promise<void> {
+  /** Sends the message (with the bill link). Throws FinalError when the number has no WhatsApp. */
+  async sendText(tenDigits: string, text: string): Promise<void> {
     const sock = this.sock;
     if (!sock || !this.ready()) throw new Error("WhatsApp is not connected");
     const jid = `91${tenDigits}@s.whatsapp.net`;
     const [found] = (await sock.onWhatsApp(jid)) ?? [];
     if (!found?.exists) throw new FinalError(`${tenDigits} is not on WhatsApp`);
-    await sock.sendMessage(found.jid, { document: Buffer.from(pdf), mimetype: "application/pdf", fileName, caption });
+    await sock.sendMessage(found.jid, { text });
   }
 
   stop() {

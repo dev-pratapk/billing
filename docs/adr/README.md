@@ -23,6 +23,7 @@ supersedes the old one; don't edit history.
 | [0015](0015-product-setup.md) | Product import (Excel/CSV), maker's barcodes, sizes × colours, copy, photo | Accepted |
 | [0016](0016-purchases-and-stock-count.md) | Purchase entry in one call (stock in + latest cost), stock count kept on the device until applied, stock value | Accepted |
 | [0017](0017-split-payment-and-held-bills.md) | Split payment stored per mode (`invoice_payments`) and used by every report; held bills on the device; add customer directly | Accepted |
-| [0018](0018-automatic-print-and-whatsapp.md) | No success page; Print/WhatsApp ticks queue jobs; agents (Baileys on a VPS, silent print on the Windows laptop) do them | Accepted |
+| [0018](0018-automatic-print-and-whatsapp.md) | No success page; Print/WhatsApp ticks queue jobs; agents (Baileys on a VPS, silent print on the Windows laptop) do them | Partly changed by 0019 |
+| [0019](0019-print-in-browser-whatsapp-link-only.md) | Print in the browser right after Save (Chrome kiosk printing); WhatsApp sends the bill link only; printer agent removed | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

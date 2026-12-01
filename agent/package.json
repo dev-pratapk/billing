@@ -2,7 +2,7 @@
   "name": "vgr-agent",
   "version": "1.0.0",
   "private": true,
-  "description": "VGR Boutique agent: sends bills on WhatsApp (server) or prints them (counter laptop). ADR 0018.",
+  "description": "VGR Boutique WhatsApp sender: sends each bill's link to the customer (ADR 0018, 0019).",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -17,7 +17,6 @@
     "dotenv": "17.2.3",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",
-    "pdf-to-printer": "5.8.1",
     "pino": "10.3.1"
   },
   "devDependencies": {

@@ -7,8 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { lastBill, login, savedBillNo } from "./helpers";
 
-// ADR 0018: after Save the bill prints and goes on WhatsApp by itself. Runs the real agent program
-// in test mode (it writes the PDFs to a folder instead of sending or printing).
+// ADR 0018/0019: after Save the next bill starts at once; the laptop prints the bill itself and the
+// WhatsApp sender sends the message with the bill link. Runs the real sender in test mode (it writes
+// the messages to a folder instead of sending).
 config({ path: ".env.local" });
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -30,7 +31,7 @@ function startAgent(key: string, dir: string): ChildProcess {
   return p;
 }
 
-async function setUp(page: Page, kind: "WhatsApp sender" | "Counter printer"): Promise<string> {
+async function setUp(page: Page, kind: "WhatsApp sender"): Promise<string> {
   const card = page.getByRole("region", { name: kind });
   await card.getByRole("button", { name: "Set up" }).click();
   const key = await card.getByLabel("Agent login key").inputValue();
@@ -51,7 +52,7 @@ async function scanAndSave(page: Page, sku: string, phone: string | null) {
 test.describe("automatic print and WhatsApp", () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "agents are shop-wide; test once"));
 
-  test("save → next bill at once; the agents print and send it; failures are listed", async ({ page, request }) => {
+  test("save → next bill at once; it prints here and the link goes on WhatsApp; failures are listed", async ({ page, request }) => {
     test.setTimeout(120_000);
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     const out = mkdtempSync(join(tmpdir(), "vgr-agent-"));
@@ -68,7 +69,7 @@ test.describe("automatic print and WhatsApp", () => {
       await login(page);
       await page.goto("/settings#sending");
       const waKey = await setUp(page, "WhatsApp sender");
-      const printKey = await setUp(page, "Counter printer");
+      await expect(page.getByRole("region", { name: "Printing" })).toContainText("--kiosk-printing");
 
       // Bad keys are refused
       expect((await request.post("/api/agent/jobs/claim", { headers: { authorization: "Bearer vgra_" + "x".repeat(40) }, data: {} })).status()).toBe(401);
@@ -79,28 +80,41 @@ test.describe("automatic print and WhatsApp", () => {
       await expect(waCard.getByTestId("whatsapp-agent-status")).toContainText("waiting to be linked", { timeout: 10_000 });
       await expect(waCard.getByRole("img", { name: "WhatsApp link QR code" })).toBeVisible();
 
-      // Start both agents (test mode)
+      // Start the sender (test mode)
       buildAgent();
-      agents.push(startAgent(waKey, out), startAgent(printKey, out));
+      agents.push(startAgent(waKey, out));
       await expect(waCard.getByTestId("whatsapp-agent-status")).toContainText("connected", { timeout: 20_000 });
-      await expect(page.getByRole("region", { name: "Counter printer" }).getByTestId("print-agent-status")).toContainText("ready to print");
 
-      // Bill screen: tick Print (A4) and WhatsApp; Save goes straight to the next bill
+      // Bill screen: tick Print (A4) and WhatsApp; Save goes straight to the next bill.
+      // Headless Chromium can't show a print window: count the hidden print frames instead.
       await page.goto("/");
       await page.waitForLoadState("networkidle"); // ticks need the page to be interactive
+      await page.evaluate(() => {
+        const w = window as unknown as { __prints: number };
+        w.__prints = 0;
+        const append = Node.prototype.appendChild;
+        Node.prototype.appendChild = function <T extends Node>(this: Node, n: T): T {
+          if (n instanceof HTMLIFrameElement && n.src.startsWith("blob:")) {
+            w.__prints++;
+            return n;
+          }
+          return append.call(this, n) as T;
+        };
+      });
       await page.getByLabel("Print bill").check();
       await page.getByRole("group", { name: "Print size" }).getByRole("button", { name: "A4" }).click();
       await expect(page.getByLabel("Send bill on WhatsApp")).toBeChecked();
       const phone = mobile();
       const no1 = await scanAndSave(page, v.sku, phone);
-      await expect(lastBill(page)).toContainText("printing · WhatsApp on the way");
       await expect(page.getByLabel("Scan barcode")).toBeFocused();
+      // Printed here, once
+      await expect(lastBill(page)).toContainText("printed · WhatsApp on the way", { timeout: 20_000 });
+      expect(await page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
 
-      // The agents did their part
-      await expect.poll(() => existsSync(join(out, `${no1}-print-a4.pdf`)), { timeout: 30_000 }).toBe(true);
-      await expect.poll(() => existsSync(join(out, `${no1}-whatsapp.pdf`)), { timeout: 30_000 }).toBe(true);
-      expect(readFileSync(join(out, `${no1}-print-a4.pdf`)).toString("latin1")).toContain(no1);
-      const sent = readFileSync(join(out, "whatsapp.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).find((l) => l.invoiceNo === no1);
+      // The sender sent the message with the link (no PDF attached)
+      const sentLog = () => (existsSync(join(out, "whatsapp.log")) ? readFileSync(join(out, "whatsapp.log"), "utf8") : "");
+      await expect.poll(sentLog, { timeout: 30_000 }).toContain(no1);
+      const sent = sentLog().trim().split("\n").map((l) => JSON.parse(l)).find((l) => l.invoiceNo === no1);
       expect(sent.phone).toBe(phone);
       expect(sent.message).toMatch(/\/b\/[a-f0-9]{64}/);
 
@@ -112,17 +126,13 @@ test.describe("automatic print and WhatsApp", () => {
       const inv = await billRow();
       await expect
         .poll(async () => (await pool.query(`select count(*)::int as n from bill_jobs j join invoices i on i.id = j.invoice_id where i.invoice_no = $1 and j.status = 'done'`, [no1])).rows[0].n)
-        .toBe(2);
+        .toBe(1);
       const pub = await request.get(`/b/${inv.rows[0].share_token}`, { headers: { cookie: "" } });
       expect(pub.status()).toBe(200);
       await page.goto(`/bills/${inv.rows[0].id}`);
-      const history = page.getByRole("list", { name: "Sending history" });
-      await expect(history).toContainText("WhatsApp · sent");
-      await expect(history).toContainText("Print A4 · printed");
-
-      // Print again in 80 mm from the bill page
-      await page.getByRole("button", { name: "Counter printer 80 mm" }).click();
-      await expect.poll(() => existsSync(join(out, `${no1}-print-thermal80.pdf`)), { timeout: 30_000 }).toBe(true);
+      await expect(page.getByRole("list", { name: "Sending history" })).toContainText("WhatsApp · sent");
+      // The PDF the link opens is the bill (stored by the laptop right after Save)
+      expect((await pub.body()).toString("latin1")).toContain(no1);
 
       // A number that is not on WhatsApp fails once (not retried) and is listed in Settings
       await page.goto("/");
@@ -143,12 +153,12 @@ test.describe("automatic print and WhatsApp", () => {
       await scanAndSave(page, v.sku, null);
       await expect(lastBill(page)).toContainText("no phone, not sent on WhatsApp");
 
-      // Turning an agent off stops its key
+      // Turning the sender off stops its key
       await page.goto("/settings#sending");
       page.once("dialog", (d) => void d.accept());
-      await page.getByRole("region", { name: "Counter printer" }).getByRole("button", { name: "Turn off" }).click();
-      await expect(page.getByRole("region", { name: "Counter printer" }).getByRole("button", { name: "Set up" })).toBeVisible();
-      expect((await request.post("/api/agent/heartbeat", { headers: { authorization: `Bearer ${printKey}` }, data: { state: "ready" } })).status()).toBe(401);
+      await page.getByRole("region", { name: "WhatsApp sender" }).getByRole("button", { name: "Turn off" }).click();
+      await expect(page.getByRole("region", { name: "WhatsApp sender" }).getByRole("button", { name: "Set up" })).toBeVisible();
+      expect((await request.post("/api/agent/heartbeat", { headers: { authorization: `Bearer ${waKey}` }, data: { state: "ready" } })).status()).toBe(401);
     } finally {
       for (const a of agents) a.kill("SIGTERM");
       await pool.query(`update agents set revoked_at = now() where revoked_at is null`);
