@@ -71,7 +71,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 </div>
                 <p className="shrink-0 text-right">
                   <span className="block text-lg font-semibold tabular-nums">− {rupees(r.refundAmount)}</span>
-                  <span className="text-sm uppercase text-muted-foreground">{r.refundMode}</span>
+                  <span className="text-sm uppercase text-muted-foreground">{r.refundMode === "exchange" ? "exchange credit" : r.refundMode}</span>
                 </p>
               </Link>
             </li>

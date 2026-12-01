@@ -50,6 +50,20 @@
       "when": 1796119585226,
       "tag": "0006_cancel_blocks_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796122017871,
+      "tag": "0007_exchange",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796122027999,
+      "tag": "0008_create_exchange",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Exchange (P6-03, ADR 0012)
+
+- /bills/<id>/exchange: the New Bill screen in exchange mode. Pick items coming back (credit = paid
+  share), scan new items, see "Customer pays" / "Give back", save once.
+- SQL: create_exchange runs create_return (refund_mode 'exchange') and create_invoice in one
+  transaction and links them (returns.exchange_invoice_id). Migrations 0007, 0008.
+- saveBill and recordReturn now share builders with saveExchange (src/lib/billing/build-invoice.ts,
+  src/lib/returns/build.ts); behaviour unchanged (billing/returns e2e pass).
+- Dashboard payment split takes exchange credit off the new bill's payment mode.
+- Bill pages show the link both ways; Returns list says "exchange credit".
+- Tests: create_exchange in Postgres (links, stock both ways, refused and rolled back on a bad new
+  bill); e2e/exchange.spec.ts (pay difference, give back, nothing left).
+
 ## 2026-12-01 · Shop logo (ADR 0011)
 
 - Settings → Logo: upload (PNG/JPEG up to 500 KB, checked by file bytes), preview, change, remove.

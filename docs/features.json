@@ -441,7 +441,7 @@
         "The original bill and the exchange bill are linked"
       ],
       "passes": false,
-      "notes": "Not started. Part of Phase 6 in PLAN.md; needs the returns from P6-01 first."
+      "notes": "Built (ADR 0012): /bills/<id>/exchange, one step; the new items go on one new bill linked to the original; difference paid or given back; stock both ways; create_exchange in one transaction. Tested in Postgres and e2e/exchange.spec.ts. Waiting for a fully green verify.sh run to set passes."
     },
     {
       "id": "P6-04",

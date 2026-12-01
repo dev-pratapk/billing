@@ -11,7 +11,10 @@ import { calcBill, type LineInput } from "@/lib/billing/calc";
 import { formatPaise, paiseToDbString, parsePercentToBasis, parseRupeesToPaise } from "@/lib/billing/money";
 import type { CustomerLookup, SellableVariant } from "@/lib/billing/queries";
 import { normalisePhone } from "@/lib/phone";
+import { useRouter } from "next/navigation";
+import { refundFor } from "@/lib/returns/calc";
 import { lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
+import { saveExchange } from "../_actions/exchange";
 import type { SavedBill } from "./bill-done";
 
 type CartLine = {
@@ -30,6 +33,16 @@ type CartLine = {
 type PaymentMode = "cash" | "upi" | "card";
 
 type Saved = SavedBill;
+
+/** An exchange starts from a paid bill: these items can come back, and the customer is fixed (ADR 0012). */
+export type ExchangeSource = {
+  invoiceId: string;
+  invoiceNo: string;
+  items: { id: string; name: string; qty: number; returnedQty: number; lineTotalPaise: number }[];
+  grandTotalPaise: number;
+  subtotalPaise: number;
+  customer: { name: string | null; phone: string } | null;
+};
 
 let keySeq = 0;
 const newKey = () => `l${++keySeq}`;
@@ -58,7 +71,20 @@ function toCalcLine(l: CartLine): LineInput {
 
 const inr = (paise: number) => formatPaise(paise);
 
-export function BillScreen() {
+export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
+  const router = useRouter();
+  const [retQty, setRetQty] = useState<Record<string, number>>({});
+  const [retNote, setRetNote] = useState("");
+  // Credit for the items coming back: their paid share on the original bill
+  const credit = useMemo(() => {
+    if (!exchange) return 0;
+    return exchange.items.reduce((sum, it) => {
+      const q = retQty[it.id] ?? 0;
+      return q > 0
+        ? sum + refundFor({ lineTotal: it.lineTotalPaise, qty: it.qty, returnQty: q, grandTotal: exchange.grandTotalPaise, subtotal: exchange.subtotalPaise })
+        : sum;
+    }, 0);
+  }, [exchange, retQty]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [scan, setScan] = useState("");
   const [scanMiss, setScanMiss] = useState<string | null>(null);
@@ -261,7 +287,8 @@ export function BillScreen() {
     if (!totals.ok || !("calc" in totals)) return setError(totals.error ?? "Check the bill.");
 
     const calc = totals.calc;
-    const phoneDigits = walkIn ? "" : phone.trim();
+    if (exchange && credit === 0) return setError("Pick the items coming back first.");
+    const phoneDigits = exchange ? "" : walkIn ? "" : phone.trim();
     if (phoneDigits && !normalisePhone(phoneDigits)) return setError("Customer phone: type 10 digits, or tick Walk-in.");
     const bdv = billDiscountValue.trim();
     const billDiscountValueSend = bdv === "" ? "0" : bdv;
@@ -279,23 +306,31 @@ export function BillScreen() {
       };
     });
 
+    const billInput = {
+      items,
+      customerPhone: phoneDigits,
+      customerName: walkIn || exchange ? "" : customerName.trim(),
+      billDiscountType: bdv === "" || bdv === "0" ? null : billDiscountType,
+      billDiscountValue: billDiscountValueSend,
+      paymentMode: payment,
+      shown: {
+        subtotal: paiseToDbString(calc.subtotal),
+        grandTotal: paiseToDbString(calc.grandTotal),
+        roundOff: paiseToDbString(calc.roundOff),
+        billDiscountAmount: paiseToDbString(calc.billDiscountAmount),
+        saved: paiseToDbString(calc.saved),
+      },
+    };
+
     startSave(async () => {
-      const res = await saveBill({
-        items,
-        customerPhone: phoneDigits,
-        customerName: walkIn ? "" : customerName.trim(),
-        billDiscountType: bdv === "" || bdv === "0" ? null : billDiscountType,
-        billDiscountValue: billDiscountValueSend,
-        paymentMode: payment,
-        shown: {
-          subtotal: paiseToDbString(calc.subtotal),
-          grandTotal: paiseToDbString(calc.grandTotal),
-          roundOff: paiseToDbString(calc.roundOff),
-          billDiscountAmount: paiseToDbString(calc.billDiscountAmount),
-          saved: paiseToDbString(calc.saved),
-        },
-      });
+      const res = exchange
+        ? await saveExchange({ invoiceId: exchange.invoiceId, quantities: retQty, note: retNote, bill: billInput })
+        : await saveBill(billInput);
       if (!res.ok) return setError(res.error);
+      if (exchange && "difference" in res) {
+        const d = Math.round(Number(res.difference) * 100);
+        toast.success(d >= 0 ? `Exchange saved. Customer pays ${inr(d)}.` : `Exchange saved. Give back ${inr(-d)}.`);
+      }
       setSaved({
         invoiceId: res.invoiceId,
         invoiceNo: res.invoiceNo,
@@ -307,10 +342,16 @@ export function BillScreen() {
   }
 
   if (saved) {
-    return <BillDone saved={saved} onNewBill={clearAll} />;
+    return <BillDone saved={saved} onNewBill={exchange ? () => router.push("/") : clearAll} />;
   }
 
   const calc = totals.ok && "calc" in totals ? totals.calc : null;
+  // In an exchange the big number is what changes hands: new bill minus credit
+  const due = calc ? calc.grandTotal - credit : -credit;
+  const bigLabel = exchange ? (due >= 0 ? "Customer pays" : "Give back") : "Grand total";
+  const bigValue = exchange ? inr(Math.abs(due)) : calc ? inr(calc.grandTotal) : "₹0.00";
+  const saveLabel = exchange ? "Save exchange" : "Save bill";
+  const canSave = !saving && cart.length > 0 && Boolean(calc) && (!exchange || credit > 0);
 
   return (
     <div className="grid gap-6 md:grid-cols-[1fr_340px] lg:grid-cols-[1fr_380px]">
@@ -322,6 +363,37 @@ export function BillScreen() {
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 font-medium text-destructive">
             {error}
           </p>
+        )}
+
+        {exchange && (
+          <section aria-label="Coming back" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Coming back from {exchange.invoiceNo}</h2>
+              <span className="text-base">Credit <span className="font-semibold tabular-nums">{inr(credit)}</span></span>
+            </div>
+            <ul className="divide-y rounded-lg border bg-background">
+              {exchange.items.filter((it) => it.qty - it.returnedQty > 0).map((it) => {
+                const left = it.qty - it.returnedQty;
+                const q = retQty[it.id] ?? 0;
+                const set = (n: number) => setRetQty((r) => ({ ...r, [it.id]: Math.min(Math.max(0, n), left) }));
+                return (
+                  <li key={it.id} className="flex items-center justify-between gap-3 p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-base">{it.name}</p>
+                      <p className="text-sm text-muted-foreground">{left} of {it.qty} can come back</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button type="button" variant="outline" className="size-12" aria-label={`One less ${it.name} coming back`} onClick={() => set(q - 1)}><Minus className="size-5" /></Button>
+                      <span className="w-8 text-center text-lg tabular-nums" aria-label={`${it.name} coming back`}>{q}</span>
+                      <Button type="button" variant="outline" className="size-12" aria-label={`One more ${it.name} coming back`} onClick={() => set(q + 1)}><Plus className="size-5" /></Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <Input aria-label="Reason for the exchange" value={retNote} onChange={(e) => setRetNote(e.target.value)} maxLength={200} placeholder="Reason (optional), e.g. size too small" className="h-12 text-base" />
+            <p className="text-sm text-muted-foreground">Now scan or search the new items below.</p>
+          </section>
         )}
 
         {/* Scan */}
@@ -472,6 +544,13 @@ export function BillScreen() {
 
       {/* Side panel: customer, bill discount, payment, totals */}
       <aside className="space-y-5 md:sticky md:top-6 md:self-start">
+        {exchange ? (
+          <section aria-label="Customer" className="space-y-1 rounded-xl border bg-card p-4">
+            <h2 className="text-lg font-semibold">Customer</h2>
+            <p className="text-base">{exchange.customer ? `${exchange.customer.name ?? "No name"} · ${exchange.customer.phone}` : "Walk-in"}</p>
+            <p className="text-sm text-muted-foreground">Same customer as {exchange.invoiceNo}.</p>
+          </section>
+        ) : (
         <section aria-label="Customer" className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Customer</h2>
@@ -514,6 +593,7 @@ export function BillScreen() {
           )}
           {lookup && !lookup.found && <p className="text-sm text-muted-foreground">New customer. Add their name.</p>}
         </section>
+        )}
 
         <section aria-label="Bill discount" className="space-y-2 rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
@@ -531,7 +611,7 @@ export function BillScreen() {
         </section>
 
         <section aria-label="Payment" className="space-y-2 rounded-xl border bg-card p-4">
-          <h2 className="text-base font-semibold">Payment</h2>
+          <h2 className="text-base font-semibold">{exchange ? (due >= 0 ? "Customer pays by" : "Give back by") : "Payment"}</h2>
           <div className="grid grid-cols-3 gap-2">
             {(["cash", "upi", "card"] as const).map((m) => (
               <Button
@@ -556,16 +636,18 @@ export function BillScreen() {
               {calc.billDiscountAmount > 0 && <Row k="Bill discount" v={`− ${inr(calc.billDiscountAmount)}`} />}
               {calc.roundOff !== 0 && <Row k="Round off" v={calc.roundOff > 0 ? `+ ${inr(calc.roundOff)}` : `− ${inr(-calc.roundOff)}`} />}
               {calc.saved > 0 && <Row k="You saved" v={inr(calc.saved)} accent />}
+              {exchange && <Row k="New items total" v={inr(calc.grandTotal)} />}
+              {exchange && <Row k="Exchange credit" v={`− ${inr(credit)}`} />}
             </dl>
           ) : (
             <p className="text-sm text-muted-foreground">{totals.ok === false && totals.error ? totals.error : "Totals appear here."}</p>
           )}
           <div className="flex items-end justify-between border-t pt-3">
-            <span className="text-base font-medium">Grand total</span>
-            <span className="text-3xl font-semibold tabular-nums">{calc ? inr(calc.grandTotal) : "₹0.00"}</span>
+            <span className="text-base font-medium">{bigLabel}</span>
+            <span className="text-3xl font-semibold tabular-nums">{bigValue}</span>
           </div>
-          <Button type="button" className="h-14 w-full text-lg" disabled={saving || cart.length === 0 || !calc} onClick={save}>
-            {saving ? "Saving…" : "Save bill (F8)"}
+          <Button type="button" className="h-14 w-full text-lg" disabled={!canSave} onClick={save}>
+            {saving ? "Saving…" : `${saveLabel} (F8)`}
           </Button>
         </section>
       </aside>
@@ -573,11 +655,11 @@ export function BillScreen() {
       {/* Phone: grand total and Save stay visible above the bottom tabs */}
       <div className="fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t bg-background/95 p-3 backdrop-blur md:hidden">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">Grand total</p>
-          <p className="text-2xl font-semibold tabular-nums">{calc ? inr(calc.grandTotal) : "₹0.00"}</p>
+          <p className="text-xs text-muted-foreground">{bigLabel}</p>
+          <p className="text-2xl font-semibold tabular-nums">{bigValue}</p>
         </div>
-        <Button type="button" className="h-14 px-5 text-base" disabled={saving || cart.length === 0 || !calc} onClick={save}>
-          {saving ? "Saving…" : "Save bill"}
+        <Button type="button" className="h-14 px-5 text-base" disabled={!canSave} onClick={save}>
+          {saving ? "Saving…" : saveLabel}
         </Button>
       </div>
       <div className="h-36 md:hidden" aria-hidden="true" />

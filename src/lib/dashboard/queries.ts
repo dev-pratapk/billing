@@ -80,7 +80,7 @@ export async function dailySales(endDay: string, days = 30) {
   return out;
 }
 
-/** Money in per payment mode, with refunds taken off the mode they were paid back in. */
+/** Money in per payment mode, with refunds taken off the mode they were paid back in (exchanges: the new bill's mode). */
 export async function paymentSplit(p: Period) {
   const b = bounds(p);
   const rows = await callSql<{ mode: string; sales: string; bills: string }>(sql`
@@ -88,8 +88,11 @@ export async function paymentSplit(p: Period) {
       select payment_mode as mode, grand_total as amount, 1 as bill from invoices
        where status = 'paid' and invoice_date >= ${b.from}::timestamptz and invoice_date <= ${b.to}::timestamptz
       union all
-      select refund_mode, -refund_amount, 0 from returns
-       where created_at >= ${b.from}::timestamptz and created_at <= ${b.to}::timestamptz
+      -- An exchange credit was not paid out: take it off the exchange bill's payment mode,
+      -- so each mode shows only the money that changed hands (ADR 0012).
+      select coalesce(nullif(r.refund_mode, 'exchange'), xi.payment_mode), -r.refund_amount, 0
+        from returns r left join invoices xi on xi.id = r.exchange_invoice_id
+       where r.created_at >= ${b.from}::timestamptz and r.created_at <= ${b.to}::timestamptz
     )
     select mode, coalesce(sum(amount), 0)::text as sales, sum(bill)::text as bills
     from m group by mode order by mode`);

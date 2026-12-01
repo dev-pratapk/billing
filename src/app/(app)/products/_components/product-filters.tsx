@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -25,13 +25,10 @@ export function ProductFilters({
   const [cat, setCat] = useState(category);
   const [order, setOrder] = useState(sort);
   const [pending, startTransition] = useTransition();
-  const first = useRef(true);
-
+  // Only change the URL when a filter really differs from it. (A "skip the first run" flag is not
+  // enough: React runs effects twice in development, and a late replace would undo a page change.)
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (text.trim() === q.trim() && cat === category && order === sort) return;
     const t = setTimeout(() => {
       const sp = new URLSearchParams();
       if (text.trim()) sp.set("q", text.trim());
@@ -41,7 +38,7 @@ export function ProductFilters({
       startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname));
     }, 300);
     return () => clearTimeout(t);
-  }, [text, cat, order, pathname, router]);
+  }, [text, cat, order, q, category, sort, pathname, router]);
 
   return (
     <form className="flex flex-1 flex-col gap-3 sm:flex-row" role="search" onSubmit={(e) => e.preventDefault()}>

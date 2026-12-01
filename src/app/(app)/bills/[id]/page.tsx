@@ -66,6 +66,21 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><dt>You saved</dt><dd className="tabular-nums">{paise(doc.saved)}</dd></div>
             )}
             <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt><dd className="uppercase">{doc.paymentMode}</dd></div>
+            {returns?.exchangeFrom && (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">
+                    Exchange credit from{" "}
+                    <Link href={`/bills/${returns.exchangeFrom.invoiceId}`} className="underline">{returns.exchangeFrom.invoiceNo}</Link>
+                  </dt>
+                  <dd className="tabular-nums">− {rupees(returns.exchangeFrom.creditPaise)}</dd>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <dt>{grandPaise - returns.exchangeFrom.creditPaise >= 0 ? "Customer paid" : "Given back"}</dt>
+                  <dd className="tabular-nums">{rupees(Math.abs(grandPaise - returns.exchangeFrom.creditPaise))}</dd>
+                </div>
+              </>
+            )}
             {refundedPaise > 0 && (
               <>
                 <div className="flex justify-between text-destructive"><dt>Refunded</dt><dd className="tabular-nums">− {rupees(refundedPaise)}</dd></div>
@@ -110,7 +125,14 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
                 <li key={r.id} className="rounded-lg border p-3 text-base">
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="text-muted-foreground">{when.format(new Date(r.createdAt))}</span>
-                    <span className="tabular-nums">Refund {rupees(r.refundPaise)} · {r.refundMode.toUpperCase()}</span>
+                    {r.exchangeBill ? (
+                      <span className="tabular-nums">
+                        Exchanged · credit {rupees(r.refundPaise)} used on{" "}
+                        <Link href={`/bills/${r.exchangeBill.id}`} className="underline">{r.exchangeBill.invoiceNo}</Link>
+                      </span>
+                    ) : (
+                      <span className="tabular-nums">Refund {rupees(r.refundPaise)} · {r.refundMode.toUpperCase()}</span>
+                    )}
                   </div>
                   <ul className="mt-1 text-sm text-muted-foreground">
                     {r.lines.map((l, i) => (
@@ -125,7 +147,12 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
 
           {returns.status === "paid" && returns.inWindow ? (
             <div className="border-t pt-4">
-              <h3 className="mb-3 font-medium">Record a return</h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-medium">Record a return</h3>
+                <Link href={`/bills/${id}/exchange`} className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">
+                  Exchange for other items
+                </Link>
+              </div>
               <ReturnForm
                 invoiceId={id}
                 items={returns.items}

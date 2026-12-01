@@ -24,12 +24,16 @@ export type BillReturnState = {
   items: ReturnableItem[];
   /** Whether the window is still open today (the SQL function checks it again). */
   inWindow: boolean;
+  /** When this bill is the new bill of an exchange: the credit it got and the bill it came from. */
+  exchangeFrom: { invoiceId: string; invoiceNo: string; creditPaise: number } | null;
   history: {
     id: string;
     createdAt: string;
     refundPaise: number;
     refundMode: string;
     note: string | null;
+    /** For an exchange: the new bill the credit was used on. */
+    exchangeBill: { id: string; invoiceNo: string } | null;
     lines: { name: string; qty: number; refundPaise: number }[];
   }[];
 };
@@ -86,6 +90,21 @@ export async function getBillReturnState(invoiceId: string): Promise<BillReturnS
         .where(inArray(returnItems.returnId, history.map((h) => h.id)))
     : [];
 
+  // Bill numbers for exchange links, both directions
+  const exchangeIds = history.map((h) => h.exchangeInvoiceId).filter((v): v is string => Boolean(v));
+  const exchangeNos = exchangeIds.length
+    ? await db.select({ id: invoices.id, no: invoices.invoiceNo }).from(invoices).where(inArray(invoices.id, exchangeIds))
+    : [];
+  const noById = new Map(exchangeNos.map((r) => [r.id, r.no]));
+  const fromRows = await db
+    .select({ invoiceId: returns.invoiceId, invoiceNo: invoices.invoiceNo, credit: returns.refundAmount })
+    .from(returns)
+    .innerJoin(invoices, eq(invoices.id, returns.invoiceId))
+    .where(eq(returns.exchangeInvoiceId, invoiceId));
+  const exchangeFrom = fromRows[0]
+    ? { invoiceId: fromRows[0].invoiceId, invoiceNo: fromRows[0].invoiceNo, creditPaise: fromRows.reduce((s, r) => s + toPaise(r.credit), 0) }
+    : null;
+
   const windowDays = shop.returnWindowDays ?? null;
   const inWindow =
     windowDays === null || Date.now() <= inv.invoiceDate.getTime() + windowDays * 24 * 60 * 60 * 1000;
@@ -98,6 +117,7 @@ export async function getBillReturnState(invoiceId: string): Promise<BillReturnS
     windowDays,
     refundPermission: shop.refundPermission,
     inWindow,
+    exchangeFrom,
     items: items.map((i) => ({
       id: i.id,
       name: i.itemName,
@@ -111,6 +131,7 @@ export async function getBillReturnState(invoiceId: string): Promise<BillReturnS
       refundPaise: toPaise(h.refundAmount),
       refundMode: h.refundMode,
       note: h.note,
+      exchangeBill: h.exchangeInvoiceId ? { id: h.exchangeInvoiceId, invoiceNo: noById.get(h.exchangeInvoiceId) ?? "" } : null,
       lines: lines
         .filter((l) => l.returnId === h.id)
         .map((l) => ({ name: l.name, qty: l.qty, refundPaise: toPaise(l.refundAmount) })),

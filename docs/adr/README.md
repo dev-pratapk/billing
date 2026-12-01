@@ -17,5 +17,6 @@ supersedes the old one; don't edit history.
 | [0009](0009-lists-paging-and-app-states.md) | Paged lists, newest-first products, loading / error / not-found pages | Accepted |
 | [0010](0010-customer-and-bill-screens.md) | Customer edit (not phone), WhatsApp per bill, returned badges, Returns page, cancel dialog | Accepted |
 | [0011](0011-shop-logo.md) | Shop logo in R2, PNG/JPEG checked by bytes, drawn on the bill PDF | Accepted |
+| [0012](0012-exchange.md) | Exchange = a return (credit) and a new bill in one transaction; only the difference moves | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

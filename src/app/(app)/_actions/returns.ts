@@ -5,8 +5,7 @@ import { revalidatePath } from "next/cache";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { callSql, dbErrorMessage } from "@/db";
-import { paiseToDbString } from "@/lib/billing/money";
-import { refundFor } from "@/lib/returns/calc";
+import { buildReturnItems } from "@/lib/returns/build";
 import { getBillReturnState } from "@/lib/returns/queries";
 import { requireUserOrThrow } from "@/lib/session";
 
@@ -33,30 +32,11 @@ export async function recordReturn(input: unknown): Promise<ReturnResult> {
 
   const state = await getBillReturnState(invoiceId);
   if (!state) return { ok: false, error: "Bill not found." };
-  if (state.status !== "paid") return { ok: false, error: "A cancelled bill cannot be returned." };
-  if (!state.inWindow) {
-    return { ok: false, error: `The return window of ${state.windowDays} days for this bill has passed.` };
-  }
   // Refund permission: there are no staff accounts yet, so every login is the owner. Staff roles
   // (Phase 6) will be checked here when refundPermission is "owner".
-
-  const chosen = state.items.filter((it) => (quantities[it.id] ?? 0) > 0);
-  if (chosen.length === 0) return { ok: false, error: "Pick at least one item to return." };
-
-  const items: { invoice_item_id: string; qty: number; refund_amount: string }[] = [];
-  for (const it of chosen) {
-    const qty = quantities[it.id];
-    const left = it.qty - it.returnedQty;
-    if (qty > left) return { ok: false, error: `${it.name} can only return ${left} more.` };
-    const refund = refundFor({
-      lineTotal: it.lineTotalPaise,
-      qty: it.qty,
-      returnQty: qty,
-      grandTotal: state.grandTotalPaise,
-      subtotal: state.subtotalPaise,
-    });
-    items.push({ invoice_item_id: it.id, qty, refund_amount: paiseToDbString(refund) });
-  }
+  const built = buildReturnItems(state, quantities);
+  if (!built.ok) return built;
+  const items = built.items;
 
   const payload = { invoice_id: invoiceId, refund_mode: refundMode, note: note || null, items };
 

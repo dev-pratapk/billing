@@ -252,11 +252,15 @@ export const returns = pgTable(
     refundMode: text("refund_mode").notNull(),
     note: text("note"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** Set for an exchange: the new bill this return's credit was used on (ADR 0012). */
+    exchangeInvoiceId: uuid("exchange_invoice_id").references(() => invoices.id, { onDelete: "restrict" }),
   },
   (t) => [
-    check("returns_refund_mode", sql`${t.refundMode} in ('cash','upi','card')`),
+    // "exchange" = the refund was not paid out but used as credit on the exchange bill
+    check("returns_refund_mode", sql`${t.refundMode} in ('cash','upi','card','exchange')`),
     check("returns_refund_non_negative", sql`${t.refundAmount} >= 0`),
     index("returns_invoice_idx").on(t.invoiceId),
+    index("returns_exchange_invoice_idx").on(t.exchangeInvoiceId),
   ],
 );
 
