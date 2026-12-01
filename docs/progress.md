@@ -22,6 +22,8 @@ owner asked to leave for now.
 - DB: migrations 0013–0018. **Pending for production:** the owner runs `pnpm db:migrate` on Neon main.
 - Tests: unit import, labels templates, split payment; e2e products-setup, labels-more, stock-tools,
   billing-extras; offline spec now syncs a split bill.
+- verify.sh green on a fresh database (103 unit, 131 e2e). Worker 2,558 KiB gzip (limit 3 MB); the
+  import reader, label PDF and stock-count screen load in the browser only.
 
 ## 2026-12-01 · Product review: a new owner's first session (docs/product-review.md)
 
