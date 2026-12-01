@@ -101,6 +101,9 @@ export type BillRow = {
   grandTotal: string;
   paymentMode: string;
   status: string;
+  pdfKey: string | null;
+  /** Total refunded on this bill so far ("0.00" when nothing was returned). */
+  refunded: string;
 };
 
 function billConds(f: BillFilters) {
@@ -140,6 +143,8 @@ export async function listBills(f: BillFilters, page: { limit: number; offset: n
       grandTotal: invoices.grandTotal,
       paymentMode: invoices.paymentMode,
       status: invoices.status,
+      pdfKey: invoices.pdfKey,
+      refunded: sql<string>`coalesce((select sum(r.refund_amount) from returns r where r.invoice_id = ${invoices.id}), 0)::text`,
     })
     .from(invoices)
     .leftJoin(customers, eq(customers.id, invoices.customerId))

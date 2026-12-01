@@ -22,6 +22,8 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
   const doc = await getBillDocument(id);
   if (!doc) notFound();
   const returns = await getBillReturnState(id);
+  const refundedPaise = returns?.history.reduce((sum, r) => sum + r.refundPaise, 0) ?? 0;
+  const grandPaise = Math.round(Number(doc.grandTotal) * 100);
 
   return (
     <>
@@ -31,6 +33,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <PageHeader title={doc.invoiceNo} description={when.format(new Date(doc.invoiceDate))} />
         {doc.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
+        {doc.status === "paid" && refundedPaise > 0 && <Badge variant="secondary">RETURNED</Badge>}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -63,6 +66,12 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><dt>You saved</dt><dd className="tabular-nums">{paise(doc.saved)}</dd></div>
             )}
             <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt><dd className="uppercase">{doc.paymentMode}</dd></div>
+            {refundedPaise > 0 && (
+              <>
+                <div className="flex justify-between text-destructive"><dt>Refunded</dt><dd className="tabular-nums">− {rupees(refundedPaise)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>Net paid</dt><dd className="tabular-nums">{rupees(grandPaise - refundedPaise)}</dd></div>
+              </>
+            )}
           </dl>
         </section>
 

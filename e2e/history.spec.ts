@@ -85,10 +85,14 @@ test.describe("P4-02 bills", () => {
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(download.suggestedFilename()).toBe(`${invoiceNo}_Customer.pdf`);
 
-    // Cancel: confirm, then CANCELLED and stock back
-    page.once("dialog", (d) => d.accept());
+    // Cancel: the app asks first ("Keep the bill" does nothing), then CANCELLED and stock back
     await page.getByRole("button", { name: "Cancel this bill" }).click();
-    await expect(page.getByText("CANCELLED")).toBeVisible();
+    await expect(page.getByRole("dialog")).toContainText(`Cancel bill ${invoiceNo}?`);
+    await page.getByRole("button", { name: "Keep the bill" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Cancel this bill" }).click();
+    await page.getByRole("button", { name: "Yes, cancel bill" }).click();
+    await expect(page.getByText("CANCELLED", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cancel this bill" })).toHaveCount(0);
 
     await page.goto("/products");

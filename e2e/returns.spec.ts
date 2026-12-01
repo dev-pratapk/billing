@@ -18,6 +18,7 @@ test.describe("returns on a bill", () => {
   let invoiceId: string;
   let invoiceNo: string;
   let customerId: string;
+  let phone: string;
 
   test.beforeAll(async ({}, info) => {
     test.skip(info.project.name !== "desktop", "database fixture runs once");
@@ -35,7 +36,7 @@ test.describe("returns on a bill", () => {
     variantId = v.rows[0].id;
     await pool.query(`update product_variants set barcode = sku where id = $1`, [variantId]);
 
-    const phone = `9${String(Date.now()).slice(-9)}`;
+    phone = `9${String(Date.now()).slice(-9)}`;
     const payload = {
       customer: { phone, name: `Return Cust ${uniq()}` },
       subtotal: "200.00",
@@ -130,6 +131,47 @@ test.describe("returns on a bill", () => {
     expect(Object.keys(files)).toEqual(expect.arrayContaining(["returns.csv", "return_items.csv"]));
     expect(strFromU8(files["returns.csv"])).toContain(invoiceId);
     expect(strFromU8(files["return_items.csv"]).trim().split("\n").length).toBeGreaterThan(1);
+  });
+
+  test("the bill, the lists and the Returns page show the return; the customer can be edited and sent the bill", async ({ page }) => {
+    await login(page);
+
+    // Bill page: badge, refunded and net paid
+    await page.goto(`/bills/${invoiceId}`);
+    await expect(page.getByText("RETURNED", { exact: true })).toBeVisible();
+    await expect(page.getByText("Net paid")).toBeVisible();
+    await expect(page.locator("dl").getByText("− ₹100.00")).toBeVisible();
+
+    // Bills list: badge and net amount "of" the bill total
+    await page.goto(`/bills?q=${invoiceNo}`);
+    const row = page.locator("ul.divide-y > li", { hasText: invoiceNo });
+    await expect(row).toContainText("RETURNED");
+    await expect(row).toContainText("of ₹200.00");
+
+    // Returns page lists it
+    await page.goto("/bills");
+    await page.getByRole("link", { name: "Returns" }).click();
+    await expect(page).toHaveURL(/\/bills\/returns$/);
+    const ret = page.locator("ul.divide-y > li", { hasText: invoiceNo });
+    await expect(ret).toContainText("− ₹100.00");
+    await expect(ret).toContainText("1 × Return test item");
+
+    // Customer: edit address and notes; phone is fixed
+    await page.goto(`/customers/${customerId}`);
+    await page.getByRole("button", { name: "Edit details" }).click();
+    await expect(page.getByLabel("Phone")).toBeDisabled();
+    await page.getByLabel("Address").fill("12 Main Road, Veppur");
+    await page.getByLabel("Notes").fill("Blouse size 38");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("12 Main Road, Veppur")).toBeVisible();
+    await expect(page.getByText("Notes: Blouse size 38")).toBeVisible();
+
+    // WhatsApp from the customer's bill list opens their chat with the bill link (laptop)
+    const popupPromise = page.waitForEvent("popup");
+    await page.getByRole("button", { name: `Send ${invoiceNo} on WhatsApp` }).click();
+    const popup = await popupPromise;
+    await expect.poll(() => popup.url()).toContain("phone=");
+    expect(new URL(popup.url()).searchParams.get("phone")).toBe(`91${phone}`);
   });
 
   test("a return past the window is refused", async ({ page }) => {

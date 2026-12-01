@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { BillAmount, BillStatusBadge } from "@/components/bill-status";
+import { BillWhatsAppButton } from "../_components/bill-whatsapp-button";
+import { CustomerEdit } from "../_components/customer-edit";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
 import { countBills, getCustomerProfile, itemCounts, listBills } from "@/lib/billing/history";
@@ -39,6 +41,7 @@ export default async function CustomerPage({
         <ArrowLeft className="size-5" /> Customers
       </Link>
       <PageHeader title={c.name ?? "No name"} description={c.phone} />
+      <CustomerEdit customer={{ id: c.id, name: c.name, phone: c.phone, address: c.address, notes: c.notes }} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border bg-card p-4">
@@ -61,21 +64,22 @@ export default async function CustomerPage({
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
           {bills.map((b) => (
-            <li key={b.id}>
-              <Link href={`/bills/${b.id}`} className="flex items-center justify-between gap-3 p-4 hover:bg-muted">
+            <li key={b.id} className="flex items-center gap-2 pr-3">
+              <Link href={`/bills/${b.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4 hover:bg-muted">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2 font-medium tabular-nums">
+                  <p className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
                     {b.invoiceNo}
-                    {b.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
+                    <BillStatusBadge status={b.status} refunded={b.refunded} />
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {when.format(b.invoiceDate)} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}
                   </p>
                 </div>
-                <p className={`shrink-0 font-semibold tabular-nums ${b.status === "cancelled" ? "text-muted-foreground line-through" : ""}`}>
-                  {formatPaise(Math.round(Number(b.grandTotal) * 100))}
-                </p>
+                <BillAmount status={b.status} grandTotal={b.grandTotal} refunded={b.refunded} />
               </Link>
+              {b.status === "paid" && (
+                <BillWhatsAppButton invoiceId={b.id} invoiceNo={b.invoiceNo} customerPhone={c.phone} hasPdf={Boolean(b.pdfKey)} />
+              )}
             </li>
           ))}
         </ul>

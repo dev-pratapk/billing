@@ -5,6 +5,16 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Customer and bill screens (ADR 0010)
+
+- Customer page: edit name, address, notes (phone fixed); WhatsApp button for each paid bill.
+- Bills: RETURNED badge and net amount in lists; bill page shows Refunded and Net paid.
+- New Returns page /bills/returns (date filter, total refunded, paged), linked from Bills.
+- Cancel bill asks in an app dialog instead of the browser confirm box.
+- WhatsApp sending is one shared helper for the bill page and the customer page.
+- Tests: e2e in returns.spec.ts (badges, net, Returns page, customer edit, WhatsApp from the
+  customer page) and history.spec.ts (cancel dialog, Keep the bill).
+
 ## 2026-12-01 · Paged lists and app states (ADR 0009)
 
 - Products (24 a page, newest first or A–Z, live search), bills and customers (50 a page) and a

@@ -6,11 +6,22 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { billFileName } from "@/lib/bill-pdf/names";
-import { downloadBlob, printBlob, uploadBillPdf } from "@/lib/bill-pdf/client";
+import { downloadBlob, printBlob } from "@/lib/bill-pdf/client";
 import { renderBillPdf } from "@/lib/bill-pdf/render";
 import type { BillDocument } from "@/lib/bill-pdf/types";
-import { fillTemplate, waLink, waNumber } from "@/lib/bill-pdf/whatsapp";
-import { cancelBill, markWhatsAppSent, prepareBill } from "../../_actions/billing";
+import { sendBillOnWhatsApp } from "@/lib/bill-pdf/send-whatsapp";
+import { waNumber } from "@/lib/bill-pdf/whatsapp";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { cancelBill, prepareBill } from "../../_actions/billing";
 
 /** Shows an error; returns nothing so it can be used in transitions. */
 function fail(message: string): void {
@@ -32,6 +43,7 @@ export function BillActions(p: Props) {
   const router = useRouter();
   const [busy, startBusy] = useTransition();
   const [pdfStored, setPdfStored] = useState(p.hasPdf);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const paid = p.status === "paid";
   const phoneOk = Boolean(waNumber(p.customerPhone));
 
@@ -58,45 +70,18 @@ export function BillActions(p: Props) {
   }
 
   function whatsapp() {
-    startBusy(() =>
-      withDoc(async (doc) => {
-        const a4 = renderBillPdf(doc, "a4").output("blob");
-        if (!pdfStored) {
-          const up = await uploadBillPdf(p.invoiceId, a4);
-          if (!up.ok) return fail(up.error);
-          setPdfStored(true);
-        }
-        const token = doc.shareToken ?? p.shareToken;
-        if (!token) return fail("This bill has no link yet.");
-        const message = fillTemplate(doc.whatsappTemplate, {
-          name: doc.customer?.name ?? null,
-          invoiceNo: doc.invoiceNo,
-          grandTotal: doc.grandTotal,
-          billLink: `${window.location.origin}/b/${token}`,
-        });
-        const file = new File([a4], billFileName(doc.invoiceNo, doc.customer?.name), { type: "application/pdf" });
-        const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-        try {
-          if (nav.share && nav.canShare?.({ files: [file] })) {
-            await nav.share({ files: [file], text: message, title: doc.invoiceNo });
-          } else {
-            const link = waLink(p.customerPhone, message);
-            if (!link) return fail("This customer has no valid phone number.");
-            window.open(link, "_blank", "noopener");
-          }
-          await markWhatsAppSent(p.invoiceId);
-        } catch (err) {
-          if (!(err instanceof DOMException && err.name === "AbortError")) toast.error("Could not open WhatsApp.");
-        }
-      }),
-    );
+    startBusy(async () => {
+      const r = await sendBillOnWhatsApp({ invoiceId: p.invoiceId, customerPhone: p.customerPhone, pdfStored });
+      if (r.ok === true) setPdfStored(true);
+      else if (r.ok === false) fail(r.error);
+    });
   }
 
   function cancel() {
-    if (!window.confirm(`Cancel bill ${p.invoiceNo}? Its items go back into stock. The bill stays in the list as cancelled.`)) return;
     startBusy(async () => {
       const res = await cancelBill(p.invoiceId);
       if (!res.ok) return fail(res.error);
+      setConfirmOpen(false);
       toast.success(`${p.invoiceNo} cancelled. Stock is back.`);
       router.refresh();
     });
@@ -119,9 +104,25 @@ export function BillActions(p: Props) {
       )}
       {paid && !p.hasReturns && (
         <div className="border-t pt-4">
-          <Button variant="destructive" className="h-12 w-full text-base sm:w-auto" disabled={busy} onClick={cancel}>
-            Cancel this bill
-          </Button>
+          <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+            <DialogTrigger render={<Button variant="destructive" className="h-12 w-full text-base sm:w-auto" disabled={busy} />}>
+              Cancel this bill
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="text-lg">Cancel bill {p.invoiceNo}?</DialogTitle>
+                <DialogDescription className="text-base">
+                  Its items go back into stock. The bill stays in the list, marked cancelled. This can&apos;t be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose render={<Button variant="outline" className="h-12 text-base" />}>Keep the bill</DialogClose>
+                <Button variant="destructive" className="h-12 text-base" disabled={busy} onClick={cancel}>
+                  {busy ? "Cancelling…" : "Yes, cancel bill"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <p className="mt-2 text-sm text-muted-foreground">
             The bill is kept and marked cancelled, and stock is put back. <Link href="/bills" className="underline">Back to bills</Link>
           </p>

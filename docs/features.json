@@ -346,8 +346,8 @@
         "Search by name or phone",
         "Profile shows details, total spent, number of bills, last visit, bill list with WhatsApp button"
       ],
-      "passes": false,
-      "notes": "Built and tested: search by name or phone, total spent (cancelled bills excluded), bill count, last visit, profile with bill list (e2e). NOT done as written: the profile list has no WhatsApp button per bill; WhatsApp is on each bill's page. Decide with the owner whether to add it to the list."
+      "passes": true,
+      "notes": "Search by name or phone, paged list; profile with total spent (net of refunds), bill count, last visit, edit name/address/notes, and a WhatsApp button for each paid bill (ADR 0010). e2e: history.spec.ts, returns.spec.ts. verify.sh green (73 unit, 100 e2e)."
     },
     {
       "id": "P4-02",
