@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Camera, Minus, Plus, Search, ScanBarcode, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { Camera, Minus, Pause, Plus, Search, ScanBarcode, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { calcBill, type LineInput } from "@/lib/billing/calc";
 import { formatPaise, paiseToDbString, parsePercentToBasis, parseRupeesToPaise } from "@/lib/billing/money";
+import { checkSplit, PAY_MODES, payModeLabel, splitParts, type PayMode, type Payment } from "@/lib/billing/payments";
 import type { CustomerLookup, SellableVariant } from "@/lib/billing/queries";
 import { normalisePhone } from "@/lib/phone";
 import { useRouter } from "next/navigation";
@@ -22,6 +23,9 @@ import { OfflineBillDoneLazy } from "@/components/offline-bill-done-lazy";
 import * as offlineStore from "@/lib/offline/store";
 import type { OfflineBill } from "@/lib/offline/types";
 import type { SavedBill } from "./bill-done";
+import { dropHeld, heldServerSnapshot, heldSnapshot, holdBill, subscribeHeld, takeHeld } from "@/lib/billing/held";
+
+const heldWhen = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 type CartLine = {
   key: string;
@@ -38,7 +42,7 @@ type CartLine = {
   listPrice: string | null;
 };
 
-type PaymentMode = "cash" | "upi" | "card";
+type PaymentMode = "cash" | "upi" | "card" | "mixed";
 
 type Saved = SavedBill;
 
@@ -125,6 +129,11 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const [billDiscountType, setBillDiscountType] = useState<"amount" | "percent">("amount");
   const [billDiscountValue, setBillDiscountValue] = useState("");
   const [payment, setPayment] = useState<PaymentMode>("cash");
+  // Bills put aside on this device (P8-11)
+  const held = useSyncExternalStore(subscribeHeld, heldSnapshot, heldServerSnapshot);
+  const [showHeld, setShowHeld] = useState(false);
+  // Split payment: rupees typed per mode (ADR 0017)
+  const [split, setSplit] = useState<Record<PayMode, string>>({ cash: "", upi: "", card: "" });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [saving, startSave] = useTransition();
@@ -310,11 +319,50 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     setBillDiscountValue("");
     setBillDiscountType("amount");
     setPayment("cash");
+    setSplit({ cash: "", upi: "", card: "" });
     setError(null);
     setSaved(null);
     setSavedOffline(null);
     setClientId(crypto.randomUUID());
     scanRef.current?.focus();
+  }
+
+  /** Puts this bill aside (on this device) and clears the screen for the next customer. */
+  function hold(): boolean {
+    if (cart.length === 0) return false;
+    const c = totals.ok && "calc" in totals ? totals.calc : null;
+    const who = walkIn ? "Walk-in" : customerName.trim() || phone.trim();
+    try {
+      holdBill<CartLine>({
+        cart,
+        phone,
+        customerName,
+        walkIn,
+        billDiscountType,
+        billDiscountValue,
+        summary: [`${cart.length} item${cart.length === 1 ? "" : "s"}`, c ? inr(c.grandTotal) : null, who || null].filter(Boolean).join(" · "),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not hold the bill.");
+      return false;
+    }
+    clearAll();
+    return true;
+  }
+
+  /** Brings a held bill back. A bill on the screen is held first, so nothing is lost. */
+  function resume(id: string) {
+    if (cart.length > 0 && !hold()) return;
+    const b = takeHeld<CartLine>(id);
+    if (!b) return;
+    setCart(b.cart);
+    setPhone(b.phone);
+    setCustomerName(b.customerName);
+    setWalkIn(b.walkIn);
+    setBillDiscountType(b.billDiscountType);
+    setBillDiscountValue(b.billDiscountValue);
+    setShowHeld(false);
+    toast.success("Held bill is back. Check and save it.");
   }
 
   function save() {
@@ -327,6 +375,14 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     if (exchange && credit === 0) return setError("Pick the items coming back first.");
     const phoneDigits = exchange ? "" : walkIn ? "" : phone.trim();
     if (phoneDigits && !normalisePhone(phoneDigits)) return setError("Customer phone: type 10 digits, or tick Walk-in.");
+    let parts: Payment[] = [];
+    if (payment === "mixed") {
+      const typed = Object.fromEntries(PAY_MODES.map((m) => [m, split[m].trim() === "" ? 0 : parseRupeesToPaise(split[m])])) as Record<PayMode, number | null>;
+      if (PAY_MODES.some((m) => typed[m] === null)) return setError("Split: type amounts like 500 or 500.50.");
+      parts = splitParts(typed as Record<PayMode, number>);
+      const problem = checkSplit(parts, calc.grandTotal);
+      if (problem) return setError(problem);
+    }
     const bdv = billDiscountValue.trim();
     const billDiscountValueSend = bdv === "" ? "0" : bdv;
 
@@ -351,6 +407,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       billDiscountType: bdv === "" || bdv === "0" ? null : billDiscountType,
       billDiscountValue: billDiscountValueSend,
       paymentMode: payment,
+      payments: payment === "mixed" ? parts.map((p) => ({ mode: p.mode, amount: paiseToDbString(p.amount) })) : undefined,
       shown: {
         subtotal: paiseToDbString(calc.subtotal),
         grandTotal: paiseToDbString(calc.grandTotal),
@@ -397,6 +454,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             billDiscountValue:
               bdv === "" || bdv === "0" ? 0 : ((billDiscountType === "percent" ? parsePercentToBasis(bdv) : parseRupeesToPaise(bdv)) ?? 0),
             paymentMode: payment,
+            payments: payment === "mixed" ? parts : undefined,
             subtotal: calc.subtotal,
             billDiscountAmount: calc.billDiscountAmount,
             roundOff: calc.roundOff,
@@ -573,10 +631,55 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         <section aria-label="Items in this bill" className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Items</h2>
-            <Button type="button" variant="ghost" className="h-10" onClick={addManual}>
-              <Plus className="size-5" /> Custom item
-            </Button>
+            <div className="flex flex-wrap justify-end gap-1">
+              {!exchange && held.length > 0 && (
+                <Button type="button" variant={showHeld ? "secondary" : "outline"} className="h-10" aria-expanded={showHeld} onClick={() => setShowHeld((v) => !v)}>
+                  Held ({held.length})
+                </Button>
+              )}
+              {!exchange && cart.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-10"
+                  onClick={() => {
+                    if (hold()) toast.success("Bill held on this device. Tap Held to bring it back.");
+                  }}
+                >
+                  <Pause className="size-5" /> Hold
+                </Button>
+              )}
+              <Button type="button" variant="ghost" className="h-10" onClick={addManual}>
+                <Plus className="size-5" /> Custom item
+              </Button>
+            </div>
           </div>
+          {showHeld && !exchange && held.length > 0 && (
+            <ul aria-label="Held bills" className="divide-y rounded-xl border bg-amber-500/5">
+              {held.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{b.summary}</span>
+                    <span className="block text-sm text-muted-foreground">Held on this device · {heldWhen.format(new Date(b.heldAt))}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <Button type="button" className="h-12 px-4 text-base" onClick={() => resume(b.id)}>Resume</Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="size-12"
+                      aria-label={`Delete held bill ${b.summary}`}
+                      onClick={() => {
+                        if (window.confirm("Delete this held bill? It was not saved as a sale.")) dropHeld(b.id);
+                      }}
+                    >
+                      <Trash2 className="size-5" />
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {cart.length === 0 ? (
             <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
               Scan an item, or search for one above.
@@ -718,20 +821,23 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
 
         <section aria-label="Payment" className="space-y-2 rounded-xl border bg-card p-4">
           <h2 className="text-base font-semibold">{exchange ? (due >= 0 ? "Customer pays by" : "Give back by") : "Payment"}</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {(["cash", "upi", "card"] as const).map((m) => (
+          <div className={`grid gap-2 ${exchange ? "grid-cols-3" : "grid-cols-4"}`}>
+            {(exchange ? (["cash", "upi", "card"] as const) : (["cash", "upi", "card", "mixed"] as const)).map((m) => (
               <Button
                 key={m}
                 type="button"
                 variant={payment === m ? "default" : "outline"}
                 aria-pressed={payment === m}
-                className="h-14 text-base uppercase"
+                className="h-14 px-1 text-base uppercase"
                 onClick={() => setPayment(m)}
               >
-                {m}
+                {m === "mixed" ? "split" : m}
               </Button>
             ))}
           </div>
+          {payment === "mixed" && (
+            <SplitInputs value={split} onChange={setSplit} total={calc?.grandTotal ?? 0} />
+          )}
           {payment === "cash" && (
             <CashChange key={clientId} due={exchange ? due : calc?.grandTotal ?? 0} />
           )}
@@ -840,6 +946,47 @@ function LabeledInput({
  * Cash counter help: type what the customer handed over, see the change to give back.
  * Only a calculator on screen; nothing here is saved with the bill.
  */
+/** Amounts per mode for a split; shows what is left to collect. One empty mode can be filled with the rest. */
+function SplitInputs({ value, onChange, total }: { value: Record<PayMode, string>; onChange: (v: Record<PayMode, string>) => void; total: number }) {
+  const typed = PAY_MODES.map((m) => (value[m].trim() === "" ? 0 : parseRupeesToPaise(value[m])));
+  const bad = typed.some((t) => t === null);
+  const left = total - typed.reduce<number>((s, t) => s + (t ?? 0), 0);
+  const empty = PAY_MODES.filter((m) => value[m].trim() === "");
+  return (
+    <div className="space-y-2 border-t pt-3" role="group" aria-label="Split amounts">
+      <div className="grid grid-cols-3 gap-2">
+        {PAY_MODES.map((m) => (
+          <div key={m} className="space-y-1">
+            <label htmlFor={`split-${m}`} className="text-sm font-medium">{payModeLabel(m)} ₹</label>
+            <Input
+              id={`split-${m}`}
+              value={value[m]}
+              onChange={(e) => onChange({ ...value, [m]: e.target.value })}
+              inputMode="decimal"
+              placeholder="0"
+              className="h-12 text-base tabular-nums"
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p aria-live="polite" data-testid="split-left" className={`text-base font-medium ${bad || left < 0 ? "text-destructive" : left === 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+          {bad ? "Type amounts like 500 or 500.50" : left === 0 ? "Adds up to the bill" : left > 0 ? `${inr(left)} left to collect` : `${inr(-left)} more than the bill`}
+        </p>
+        {!bad && left > 0 && empty.length > 0 && empty.length < 3 && (
+          <div className="flex flex-wrap gap-2">
+            {empty.map((m) => (
+              <Button key={m} type="button" variant="outline" className="h-12 text-base" onClick={() => onChange({ ...value, [m]: (left / 100).toFixed(2).replace(/\.00$/, "") })}>
+                Rest in {payModeLabel(m)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function CashChange({ due }: { due: number }) {
   const [given, setGiven] = useState("");
   if (due <= 0) return null;

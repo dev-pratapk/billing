@@ -1,3 +1,4 @@
+import { paymentText } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,7 +74,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             {Number(doc.saved) > 0 && (
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><dt>You saved</dt><dd className="tabular-nums">{paise(doc.saved)}</dd></div>
             )}
-            <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt><dd className="uppercase">{doc.paymentMode}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Payment</dt><dd>{paymentText(doc.paymentMode, doc.payments)}</dd></div>
             {returns?.exchangeFrom && (
               <>
                 <div className="flex justify-between">

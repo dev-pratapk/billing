@@ -120,6 +120,20 @@
       "when": 1796135231971,
       "tag": "0016_purchase_and_count_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796135741920,
+      "tag": "0017_invoice_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796135742666,
+      "tag": "0018_split_payment_functions",
+      "breakpoints": true
     }
   ]
 }

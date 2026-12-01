@@ -94,6 +94,10 @@ test.describe("offline billing", () => {
     await page.getByRole("button", { name: new RegExp(productName) }).first().click();
     await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
     await page.getByLabel("Walk-in").check();
+    // Paid part cash, part UPI (split works offline too)
+    await page.getByRole("button", { name: "split", exact: true }).click();
+    await page.getByLabel("Cash ₹").fill("100");
+    await page.getByRole("button", { name: "Rest in UPI" }).click();
     await page.getByRole("button", { name: /Save bill/ }).first().click();
     await expect(page.getByText("Bill saved on this laptop")).toBeVisible();
     const no2 = (await page.locator("p.text-4xl").innerText()).trim();
@@ -138,6 +142,11 @@ test.describe("offline billing", () => {
     // Price changed while offline → saved anyway, marked for checking
     expect(saved.rows[0].needs_review).toBe(true);
     expect(saved.rows[0].review_note).toContain("was ₹300.00 on the laptop, now ₹350.00");
+    const parts = await pool.query<{ mode: string; amount: string }>(
+      `select p.mode, p.amount from invoice_payments p join invoices i on i.id = p.invoice_id where i.invoice_no = $1 order by p.mode`,
+      [no2],
+    );
+    expect(parts.rows).toEqual([{ mode: "cash", amount: "100.00" }, { mode: "upi", amount: "200.00" }]);
     const stock = await pool.query<{ stock_qty: number }>(`select stock_qty from product_variants where id = $1`, [variantId]);
     expect(stock.rows[0].stock_qty).toBe(-1); // 1 in stock, 2 sold offline
 

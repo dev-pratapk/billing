@@ -1,3 +1,4 @@
+import { payModeLabel } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,7 +73,7 @@ export default async function CustomerPage({
                     <BillStatusBadge status={b.status} refunded={b.refunded} needsReview={b.needsReview} />
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {when.format(b.invoiceDate)} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}
+                    {when.format(b.invoiceDate)} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {payModeLabel(b.paymentMode)}
                   </p>
                 </div>
                 <BillAmount status={b.status} grandTotal={b.grandTotal} refunded={b.refunded} />

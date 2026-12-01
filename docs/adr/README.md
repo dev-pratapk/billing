@@ -22,5 +22,6 @@ supersedes the old one; don't edit history.
 | [0014](0014-separate-test-database.md) | e2e tests use a fresh `_e2e` database and their own test server | Accepted |
 | [0015](0015-product-setup.md) | Product import (Excel/CSV), maker's barcodes, sizes × colours, copy, photo | Accepted |
 | [0016](0016-purchases-and-stock-count.md) | Purchase entry in one call (stock in + latest cost), stock count kept on the device until applied, stock value | Accepted |
+| [0017](0017-split-payment-and-held-bills.md) | Split payment stored per mode (`invoice_payments`) and used by every report; held bills on the device; add customer directly | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

@@ -5,6 +5,24 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 8: shop setup, stock and counter extras (docs/phase-8-plan.md, ADRs 0015–0017)
+
+Built every gap from docs/product-review.md except GST (#13) and credit/pay-later (#12), which the
+owner asked to leave for now.
+- Products (ADR 0015): import from Excel/CSV with a preview and plain reasons per row; sizes × colours
+  in one go; maker's barcode per size/colour (billing and stock scan it); copy product; product photo.
+- Labels: one table of sizes (A4 65/40/24, thermal rolls 50×25, 38×25, 2-across 38×25), remembered per
+  device; Download PDF (jspdf in the browser); after stock in, "Print N labels".
+- Stock (ADR 0016): purchase entry from a supplier bill in one call (stock in + latest cost price), list
+  and detail, labels for the whole purchase; stock count kept on the device until applied, corrects only
+  counted items; stock value cards for the owner.
+- Counter (ADR 0017): split payment stored per mode in invoice_payments (back-filled), used by dashboard,
+  day end, bill page, PDF, CSV and backup, works offline (mismatch → CHECK); hold bill on the device for
+  2 days; add customer from Customers.
+- DB: migrations 0013–0018. **Pending for production:** the owner runs `pnpm db:migrate` on Neon main.
+- Tests: unit import, labels templates, split payment; e2e products-setup, labels-more, stock-tools,
+  billing-extras; offline spec now syncs a split bill.
+
 ## 2026-12-01 · Product review: a new owner's first session (docs/product-review.md)
 
 - Walked an empty shop as a new owner on desktop and phone and fixed what got in the way: getting-started

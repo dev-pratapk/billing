@@ -35,7 +35,9 @@ export const offlineBill = z.object({
   items: z.array(offlineLine).min(1).max(200),
   billDiscountType: discountType,
   billDiscountValue: z.number().int().min(0).max(1_000_000_000),
-  paymentMode: z.enum(["cash", "upi", "card"]),
+  paymentMode: z.enum(["cash", "upi", "card", "mixed"]),
+  /** Split payment in paise (paymentMode "mixed", ADR 0017). */
+  payments: z.array(z.object({ mode: z.enum(["cash", "upi", "card"]), amount: z.number().int().min(1).max(1_000_000_000) })).max(3).optional(),
   subtotal: paise,
   billDiscountAmount: paise,
   roundOff: z.number().int().min(-100).max(100),

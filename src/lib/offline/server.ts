@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { callSql, dbErrorMessage, getDb, schema } from "@/db";
 import { paiseToDbString } from "@/lib/billing/money";
+import { checkSplit } from "@/lib/billing/payments";
 import type { CurrentUser } from "@/lib/session";
 import { DEFAULT_WHATSAPP_TEMPLATE, getShopSettings } from "@/lib/shop/settings";
 import { getLogoDataUrl } from "@/lib/shop/logo";
@@ -135,6 +136,14 @@ export async function syncBill(bill: OfflineBill, user: CurrentUser): Promise<Sy
         .where(inArray(productVariants.id, variantIds))
     : [];
   const review = reviewOfflineBill(bill, Object.fromEntries(prices.map((p) => [p.id, toPaise(p.price) ?? 0])));
+  // A split that does not add up is saved as typed (never refuse a paid bill) and flagged
+  if (bill.paymentMode === "mixed") {
+    const problem = checkSplit(bill.payments ?? [], bill.grandTotal);
+    if (problem) {
+      review.needsReview = true;
+      review.notes.push(`Split payment: ${problem}`);
+    }
+  }
 
   // The person who made the bill on the laptop, if that login still exists; otherwise whoever syncs
   let createdBy = user.id;
@@ -157,6 +166,7 @@ export async function syncBill(bill: OfflineBill, user: CurrentUser): Promise<Sy
     round_off: paiseToDbString(bill.roundOff),
     grand_total: paiseToDbString(bill.grandTotal),
     payment_mode: bill.paymentMode,
+    payments: bill.paymentMode === "mixed" ? (bill.payments ?? []).map((p) => ({ mode: p.mode, amount: paiseToDbString(p.amount) })) : null,
     needs_review: review.needsReview,
     review_note: review.notes.join(" ") || null,
     items: bill.items.map((l) => ({

@@ -1,3 +1,4 @@
+import { paymentText } from "@/lib/billing/payments";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { BillDocument } from "./types";
@@ -85,7 +86,7 @@ function layoutA4(doc: BillDocument): jsPDF {
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(9);
   pdf.text(dateFmt.format(new Date(doc.invoiceDate)), right, 24, { align: "right" });
-  pdf.text(`Payment: ${doc.paymentMode.toUpperCase()}`, right, 29, { align: "right" });
+  pdf.text(`Payment: ${paymentText(doc.paymentMode, doc.payments, "Rs.")}`, right, 29, { align: "right" });
 
   y = Math.max(y, 36) + 2;
   pdf.setDrawColor(200);

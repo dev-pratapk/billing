@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -380,5 +381,23 @@ export const purchaseItems = pgTable(
   (t) => [
     check("purchase_items_qty_positive", sql`${t.qty} > 0`),
     index("purchase_items_purchase_idx").on(t.purchaseId),
+  ],
+);
+
+/** Money received for a bill per payment mode: one row, or several for a split payment (ADR 0017). */
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    mode: text("mode").notNull(),
+    amount: money("amount").notNull(),
+  },
+  (t) => [
+    check("invoice_payments_mode", sql`${t.mode} in ('cash','upi','card')`),
+    check("invoice_payments_amount_positive", sql`${t.amount} > 0`),
+    uniqueIndex("invoice_payments_invoice_mode_idx").on(t.invoiceId, t.mode),
   ],
 );

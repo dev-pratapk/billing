@@ -26,6 +26,8 @@ export type BillDocument = {
   grandTotal: string;
   saved: string;
   paymentMode: "cash" | "upi" | "card" | "mixed";
+  /** Split payment parts in paise (ADR 0017); printed as "Cash Rs.500 + UPI Rs.700". */
+  payments?: { mode: "cash" | "upi" | "card"; amount: number }[];
   shareToken: string | null;
   pdfKey: string | null;
   whatsappTemplate: string;

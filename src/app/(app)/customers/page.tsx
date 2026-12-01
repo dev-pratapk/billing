@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
@@ -23,15 +24,20 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Customers" description="Everyone who has been billed with a phone number." />
-      <form className="mb-6 flex gap-2" role="search">
-        <Input name="q" defaultValue={q} placeholder="Name or phone" aria-label="Search customers" className="h-12 flex-1 text-base" />
-        <Button type="submit" variant="outline" className="h-12 px-5 text-base">Search</Button>
-      </form>
+      <PageHeader title="Customers" description="Everyone billed with a phone number, and customers you add." />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+        <form className="flex flex-1 gap-2" role="search">
+          <Input name="q" defaultValue={q} placeholder="Name or phone" aria-label="Search customers" className="h-12 flex-1 text-base" />
+          <Button type="submit" variant="outline" className="h-12 px-5 text-base">Search</Button>
+        </form>
+        <Link href="/customers/new" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-base text-primary-foreground">
+          <Plus className="size-5" /> Add customer
+        </Link>
+      </div>
 
       {customers.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
-          {q ? "No customer matches." : "No customers yet. They appear when a bill is saved with a phone number."}
+          {q ? "No customer matches." : "No customers yet. They appear when a bill is saved with a phone number, or add one."}
         </p>
       ) : (
         <ul className="divide-y rounded-xl border bg-card">

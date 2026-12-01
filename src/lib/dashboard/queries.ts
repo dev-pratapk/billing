@@ -85,8 +85,9 @@ export async function paymentSplit(p: Period) {
   const b = bounds(p);
   const rows = await callSql<{ mode: string; sales: string; bills: string }>(sql`
     with m as (
-      select payment_mode as mode, grand_total as amount, 1 as bill from invoices
-       where status = 'paid' and invoice_date >= ${b.from}::timestamptz and invoice_date <= ${b.to}::timestamptz
+      -- Money per mode from invoice_payments (a split bill counts in each of its modes, ADR 0017)
+      select ip.mode, ip.amount, 1 as bill from invoice_payments ip join invoices i on i.id = ip.invoice_id
+       where i.status = 'paid' and i.invoice_date >= ${b.from}::timestamptz and i.invoice_date <= ${b.to}::timestamptz
       union all
       -- An exchange credit was not paid out: take it off the exchange bill's payment mode,
       -- so each mode shows only the money that changed hands (ADR 0012).

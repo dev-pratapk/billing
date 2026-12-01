@@ -42,6 +42,7 @@ export async function saveExchange(input: unknown): Promise<ExchangeResult> {
   const parsed = exchangeInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the exchange." };
   const { invoiceId, quantities, note, bill } = parsed.data;
+  if (bill.paymentMode === "mixed") return { ok: false, error: "An exchange is paid in one mode. Pick cash, UPI or card." };
 
   const state = await getBillReturnState(invoiceId);
   if (!state) return { ok: false, error: "Bill not found." };

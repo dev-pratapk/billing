@@ -1,3 +1,4 @@
+import { payModeLabel } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BillAmount, BillStatusBadge } from "@/components/bill-status";
@@ -74,6 +75,7 @@ export default async function BillsPage({
                 <option value="cash">Cash</option>
                 <option value="upi">UPI</option>
                 <option value="card">Card</option>
+                <option value="mixed">Split</option>
               </select>
             </label>
             <label className="space-y-1 text-sm">
@@ -101,7 +103,7 @@ export default async function BillsPage({
                     <BillStatusBadge status={b.status} refunded={b.refunded} needsReview={b.needsReview} />
                   </p>
                   <p className="truncate text-sm text-muted-foreground">
-                    {when.format(b.invoiceDate)} · {b.customerName ?? b.customerPhone ?? "Walk-in"} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}
+                    {when.format(b.invoiceDate)} · {b.customerName ?? b.customerPhone ?? "Walk-in"} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {payModeLabel(b.paymentMode)}
                   </p>
                 </div>
                 <BillAmount status={b.status} grandTotal={b.grandTotal} refunded={b.refunded} className="text-lg" />

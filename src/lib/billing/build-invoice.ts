@@ -3,6 +3,7 @@ import { z } from "zod";
 import { calcBill, type BillResult as BillCalc, type DiscountType, type LineInput } from "./calc";
 import { paiseToDbString, parsePercentToBasis, parseRupeesToPaise } from "./money";
 import { totalsMatch } from "./verify-totals";
+import { checkSplit, splitParts, type PayMode } from "./payments";
 import { normalisePhone } from "@/lib/phone";
 
 const money = z.string().trim();
@@ -26,7 +27,9 @@ export const saveBillInput = z.object({
   customerName: z.string().trim().max(80),
   billDiscountType: discountType,
   billDiscountValue: money,
-  paymentMode: z.enum(["cash", "upi", "card"], { message: "Pick cash, UPI or card" }),
+  paymentMode: z.enum(["cash", "upi", "card", "mixed"], { message: "Pick cash, UPI, card or split" }),
+  /** Split payment amounts in rupees (paymentMode "mixed"). */
+  payments: z.array(z.object({ mode: z.enum(["cash", "upi", "card"]), amount: money })).max(3).optional(),
   shown: z.object({
     subtotal: money,
     grandTotal: money,
@@ -90,6 +93,22 @@ export function buildInvoicePayload(
     return { ok: false, error: "The prices or totals changed since you last looked. Check the bill and save again." };
   }
 
+  // Split payment: amounts must add up to the recalculated bill (ADR 0017)
+  let payments: { mode: PayMode; amount: string }[] | undefined;
+  if (b.paymentMode === "mixed") {
+    const typed: Partial<Record<PayMode, number>> = {};
+    for (const p of b.payments ?? []) {
+      const v = parseRupeesToPaise(p.amount);
+      if (v === null) return { ok: false, error: "Split: type amounts like 500 or 500.50." };
+      if (typed[p.mode] !== undefined) return { ok: false, error: "Use each payment mode once." };
+      typed[p.mode] = v;
+    }
+    const parts = splitParts(typed);
+    const problem = checkSplit(parts, calc.grandTotal);
+    if (problem) return { ok: false, error: problem };
+    payments = parts.map((p) => ({ mode: p.mode, amount: paiseToDbString(p.amount) }));
+  }
+
   const items = calc.lines.map((l, i) => {
     const it = b.items[i];
     return {
@@ -118,6 +137,7 @@ export function buildInvoicePayload(
     round_off: paiseToDbString(calc.roundOff),
     grand_total: paiseToDbString(calc.grandTotal),
     payment_mode: b.paymentMode,
+    payments: payments ?? null,
     items,
   };
   return { ok: true, payload, calc };

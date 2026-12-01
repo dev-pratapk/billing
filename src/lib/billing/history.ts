@@ -114,7 +114,16 @@ function billConds(f: BillFilters) {
   const to = f.to ? istDayEnd(f.to) : null;
   if (from) conds.push(gte(invoices.invoiceDate, from));
   if (to) conds.push(lte(invoices.invoiceDate, to));
-  if (f.paymentMode && ["cash", "upi", "card", "mixed"].includes(f.paymentMode)) conds.push(eq(invoices.paymentMode, f.paymentMode));
+  // A mode finds bills paid only that way and splits that include it (ADR 0017)
+  if (f.paymentMode === "mixed") conds.push(eq(invoices.paymentMode, "mixed"));
+  else if (f.paymentMode && ["cash", "upi", "card"].includes(f.paymentMode)) {
+    conds.push(
+      or(
+        eq(invoices.paymentMode, f.paymentMode),
+        sql`exists (select 1 from invoice_payments ip where ip.invoice_id = ${invoices.id} and ip.mode = ${f.paymentMode})`,
+      )!,
+    );
+  }
   if (f.status === "paid" || f.status === "cancelled") conds.push(eq(invoices.status, f.status));
   if (f.status === "review") conds.push(eq(invoices.needsReview, true));
   if (f.customerId) conds.push(eq(invoices.customerId, f.customerId));

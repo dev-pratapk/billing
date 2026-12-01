@@ -37,6 +37,7 @@ export function offlineBillDocument(bill: OfflineBill, shop: Snapshot["shop"]): 
     grandTotal: s(bill.grandTotal),
     saved: s(mrpSaving + discounts),
     paymentMode: bill.paymentMode,
+    payments: bill.payments,
     shareToken: null,
     pdfKey: null,
     whatsappTemplate: shop.whatsappTemplate,

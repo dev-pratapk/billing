@@ -537,8 +537,8 @@
         "Import saves the good products with sizes/colours, prices and opening stock; new categories are created",
         "Products with problems and names that already exist are skipped and listed"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/products-setup.spec.ts (CSV and .xlsx). ADR 0015."
     },
     {
       "id": "P8-02",
@@ -549,8 +549,8 @@
         "Type colours and sizes with one price, MRP and opening stock",
         "All combinations are added as rows; existing combinations are not repeated"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Size \u00d7 colour helper on the product form. e2e/products-setup.spec.ts."
     },
     {
       "id": "P8-03",
@@ -563,8 +563,8 @@
         "A barcode used by another item is refused",
         "Labels print the barcode the item is scanned by"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "check_barcode_free; billing scans it. e2e/products-setup.spec.ts."
     },
     {
       "id": "P8-04",
@@ -575,8 +575,8 @@
         "Copy opens Add product filled in, without stock or barcodes",
         "A product photo is stored and shown on the product card, product page and bill search"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Copy link on the product page; photo in R2. e2e/products-setup.spec.ts."
     },
     {
       "id": "P8-05",
@@ -587,8 +587,8 @@
         "Download PDF gives the same labels as printing",
         "A4 65-up, 40-up, 24-up and thermal 50×25, 38×25, 2-across 38×25 sizes"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Label sizes table + Download PDF. e2e/labels-more.spec.ts."
     },
     {
       "id": "P8-06",
@@ -598,8 +598,8 @@
       "steps": [
         "After stock in, 'Print N labels' opens labels with that item and count"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Stock in shows Print N labels. e2e/labels-more.spec.ts."
     },
     {
       "id": "P8-07",
@@ -612,8 +612,8 @@
         "Purchases are listed and each one can be opened",
         "After saving, labels for the purchase can be printed"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "create_purchase; /products/purchases. e2e/stock-tools.spec.ts. ADR 0016."
     },
     {
       "id": "P8-08",
@@ -625,8 +625,8 @@
         "The count survives a page reload until applied",
         "Apply corrects only the counted items, logged as stock count adjustments"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "apply_stock_count; /products/stock/count. e2e/stock-tools.spec.ts."
     },
     {
       "id": "P8-09",
@@ -636,8 +636,8 @@
       "steps": [
         "Stock screen shows pieces, value at selling price and at cost (owner), and items without cost"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Stock value cards (owner). e2e/stock-tools.spec.ts."
     },
     {
       "id": "P8-10",
@@ -648,8 +648,8 @@
         "Split lets the bill be paid with cash, UPI and card amounts that add up to the total",
         "Bill page, PDF, CSV export, dashboard payment split and day end use the amounts per mode"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "invoice_payments (back-filled); online and offline. e2e/billing-extras.spec.ts, offline.spec.ts. ADR 0017."
     },
     {
       "id": "P8-11",
@@ -660,8 +660,8 @@
         "Hold keeps the current bill on this device and clears the screen",
         "Held bills can be resumed or thrown away"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Held bills in localStorage for 2 days. e2e/billing-extras.spec.ts."
     },
     {
       "id": "P8-12",
@@ -671,8 +671,8 @@
       "steps": [
         "Customers has Add customer (name, phone, address, notes); a phone already saved is refused"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/customers/new. e2e/billing-extras.spec.ts."
     }
   ]
 }
