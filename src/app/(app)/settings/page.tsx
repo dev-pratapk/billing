@@ -11,12 +11,14 @@ import { ReturnForm } from "./_components/return-form";
 import { LogoForm } from "./_components/logo-form";
 import { OfflineSetup } from "./_components/offline-setup";
 import { activeDevices } from "@/lib/offline/server";
+import { AutomaticSending } from "./_components/automatic-sending";
+import { sendingStatus } from "./agent-actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   await requireOwner();
-  const [categories, shop, devices] = await Promise.all([listCategories(), getShopSettings(), activeDevices()]);
+  const [categories, shop, devices, sending] = await Promise.all([listCategories(), getShopSettings(), activeDevices(), sendingStatus()]);
   return (
     <>
       <PageHeader title="Settings" description="Shop details and the lists the shop uses." />
@@ -25,6 +27,7 @@ export default async function SettingsPage() {
         {[
           ["#shop", "Shop details"],
           ["#staff", "Staff logins"],
+          ["#sending", "Print & WhatsApp"],
           ["#offline", "Offline billing"],
           ["#logo", "Logo"],
           ["#returns", "Returns"],
@@ -48,6 +51,12 @@ export default async function SettingsPage() {
           <p className="text-sm text-muted-foreground">Add a login for each person, reset a password, or turn a login off.</p>
         </div>
         <Link href="/settings/staff" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Manage staff logins</Link>
+      </section>
+
+      <section id="sending" className="scroll-mt-4 mb-10 space-y-3">
+        <h2 className="text-lg font-semibold">Automatic print & WhatsApp</h2>
+        <p className="text-sm text-muted-foreground">After Save, bills print and go to the customer on WhatsApp by themselves. Tick them on the bill screen under &quot;After saving&quot;.</p>
+        <AutomaticSending initial={sending} />
       </section>
 
       <section id="offline" className="scroll-mt-4 mb-10 space-y-3">

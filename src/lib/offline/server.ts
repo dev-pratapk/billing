@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { callSql, dbErrorMessage, getDb, schema } from "@/db";
 import { paiseToDbString } from "@/lib/billing/money";
 import { checkSplit } from "@/lib/billing/payments";
+import { queueAfterSave } from "@/lib/agents/server";
 import type { CurrentUser } from "@/lib/session";
 import { DEFAULT_WHATSAPP_TEMPLATE, getShopSettings } from "@/lib/shop/settings";
 import { getLogoDataUrl } from "@/lib/shop/logo";
@@ -186,6 +187,8 @@ export async function syncBill(bill: OfflineBill, user: CurrentUser): Promise<Sy
     const [row] = await callSql<{ r: { id: string; invoice_no: string; duplicate: boolean } }>(
       sql`select sync_offline_invoice(${JSON.stringify(payload)}::jsonb, ${createdBy}) as r`,
     );
+    // WhatsApp goes when the bill reaches the server; it was printed on the laptop already (ADR 0018)
+    if (!row.r.duplicate && bill.send?.whatsapp) await queueAfterSave(row.r.id, { print: null, whatsapp: true }, createdBy);
     return { ok: true, invoiceId: row.r.id, invoiceNo: row.r.invoice_no, duplicate: row.r.duplicate, needsReview: review.needsReview };
   } catch (err) {
     const message = dbErrorMessage(err);

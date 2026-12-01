@@ -10,6 +10,7 @@ import { buildReturnItems } from "@/lib/returns/build";
 import { getBillReturnState } from "@/lib/returns/queries";
 import { requireUserOrThrow } from "@/lib/session";
 import { canRefund } from "@/lib/roles";
+import { queueAfterSave, type Queued } from "@/lib/agents/server";
 
 const exchangeInput = z.object({
   invoiceId: z.uuid({ message: "Bill not found." }),
@@ -26,6 +27,7 @@ export type ExchangeResult =
       grandTotal: string;
       shareToken: string;
       negativeStock: { sku: string; productName: string; stockQty: number }[];
+      queued: Queued | null;
       credit: string;
       /** New bill minus credit: above 0 the customer paid this, below 0 the shop gave it back. */
       difference: string;
@@ -74,6 +76,7 @@ export async function saveExchange(input: unknown): Promise<ExchangeResult> {
           .where(inArray(schema.productVariants.id, variantIds))
           .then((rows) => rows.filter((r) => r.stockQty < 0))
       : [];
+    const queued = await queueAfterSave(row.result.bill.id, bill.send, user.id);
     revalidatePath(`/bills/${invoiceId}`);
     revalidatePath("/bills");
     revalidatePath("/products");
@@ -85,6 +88,7 @@ export async function saveExchange(input: unknown): Promise<ExchangeResult> {
       grandTotal: paiseToDbString(built.calc.grandTotal),
       shareToken: row.result.bill.share_token,
       negativeStock,
+      queued,
       credit: paiseToDbString(ret.creditPaise),
       difference: paiseToDbString(built.calc.grandTotal - ret.creditPaise),
     };

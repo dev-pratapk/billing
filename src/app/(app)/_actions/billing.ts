@@ -18,10 +18,13 @@ import { requireUserOrThrow } from "@/lib/session";
 import { canCancelBill } from "@/lib/roles";
 import { getLogoDataUrl } from "@/lib/shop/logo";
 import { revalidatePath } from "next/cache";
+import { enqueueBillJobs, queueAfterSave, type Queued } from "@/lib/agents/server";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 export type { SaveBillInput } from "@/lib/billing/build-invoice";
+
+export type { Queued } from "@/lib/agents/server";
 
 /**
  * Saves a bill. The server recalculates every number with calc.ts and refuses the bill if the
@@ -34,6 +37,8 @@ export async function saveBill(input: SaveBillInput): Promise<
     grandTotal: string;
     shareToken: string;
     negativeStock: { sku: string; productName: string; stockQty: number }[];
+    /** What was queued for the agents; null when nothing was asked or queueing failed. */
+    queued: Queued | null;
   }>
 > {
   const user = await requireUserOrThrow();
@@ -47,9 +52,11 @@ export async function saveBill(input: SaveBillInput): Promise<
   const { payload, calc } = built;
 
   try {
-    const [row] = await callSql<{ result: { id: string; invoice_no: string; share_token: string } }>(
+    const [row] = await callSql<{ result: { id: string; invoice_no: string; share_token: string; duplicate?: boolean } }>(
       sql`select create_invoice(${JSON.stringify(payload)}::jsonb, ${user.id}) as result`,
     );
+    // A retried save returns the same bill: it was already queued the first time
+    const queued = row.result.duplicate ? null : await queueAfterSave(row.result.id, b.send, user.id);
 
     // Stock may be negative after a sale. That is a warning on the success screen, not an error.
     const variantIds = b.items.map((i) => i.variantId).filter((v): v is string => Boolean(v));
@@ -70,6 +77,7 @@ export async function saveBill(input: SaveBillInput): Promise<
       grandTotal: paiseToDbString(calc.grandTotal),
       shareToken: row.result.share_token,
       negativeStock,
+      queued,
     };
   } catch (err) {
     return { ok: false, error: dbErrorMessage(err) };
@@ -144,4 +152,25 @@ export async function markBillChecked(invoiceId: string): Promise<ActionResult> 
   revalidatePath(`/bills/${invoiceId}`);
   revalidatePath("/bills");
   return { ok: true };
+}
+
+/** Print again / send on WhatsApp again from the bill page (ADR 0018). */
+export async function queueBillAgain(input: { invoiceId: string; kind: "print" | "whatsapp"; size?: "a4" | "thermal80" }): Promise<ActionResult> {
+  const user = await requireUserOrThrow();
+  const parsed = z
+    .object({ invoiceId: z.uuid(), kind: z.enum(["print", "whatsapp"]), size: z.enum(["a4", "thermal80"]).optional() })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Bill not found." };
+  const { invoiceId, kind, size } = parsed.data;
+  const [inv] = await getDb().select({ status: schema.invoices.status }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)).limit(1);
+  if (!inv) return { ok: false, error: "Bill not found." };
+  if (inv.status !== "paid") return { ok: false, error: "This bill is cancelled." };
+  try {
+    const q = await enqueueBillJobs(invoiceId, kind === "print" ? { print: size ?? "thermal80" } : { whatsapp: true }, user.id);
+    if (kind === "whatsapp" && !q.whatsapp) return { ok: false, error: "This bill has no customer mobile number." };
+    revalidatePath(`/bills/${invoiceId}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
 }

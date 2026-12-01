@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { login } from "./helpers";
+import { login, openLastBill, savedBillNo } from "./helpers";
 
 // Phase 3: PDF, public bill link, WhatsApp, print. Runs against whichever server E2E_BASE_URL points at.
 config({ path: ".env.local" });
@@ -21,7 +21,7 @@ async function createProduct(page: Page, name: string, color: string, price: str
   return (await page.locator("ul.grid > li", { hasText: name }).locator("p.font-mono").first().innerText()).trim();
 }
 
-/** Saves one bill for a customer (or walk-in) and returns the success-screen data. */
+/** Saves one bill for a customer (or walk-in) and opens its page. */
 async function saveBill(page: Page, sku: string, phone: string | null) {
   await page.goto("/");
   await page.getByLabel("Scan barcode").fill(sku);
@@ -34,14 +34,28 @@ async function saveBill(page: Page, sku: string, phone: string | null) {
     await page.getByLabel("Walk-in").check();
   }
   await page.getByRole("button", { name: /Save bill/ }).first().click();
-  await expect(page.getByText("Bill saved")).toBeVisible();
-  const invoiceNo = (await page.getByText(/^VGR-\d{4,}$/).innerText()).trim();
-  return { invoiceNo };
+  const invoiceNo = await savedBillNo(page);
+  const invoiceId = await openLastBill(page);
+  return { invoiceNo, invoiceId };
 }
 
-async function waitForUpload(page: Page) {
-  // The PDF is generated and stored before the WhatsApp button is enabled.
+async function dbRow(invoiceId: string) {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const r = await pool.query<{ share_token: string; pdf_key: string | null; whatsapp_sent_at: Date | null }>(
+      `select share_token, pdf_key, whatsapp_sent_at from invoices where id = $1`, [invoiceId]);
+    return r.rows[0];
+  } finally {
+    await pool.end();
+  }
+}
+
+/** Manual WhatsApp from the bill page: stores the PDF (for the link) and opens wa.me. */
+async function sendManually(page: Page) {
   await expect(page.getByRole("button", { name: "Send on WhatsApp" })).toBeEnabled({ timeout: 30_000 });
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Send on WhatsApp" }).click();
+  return popupPromise;
 }
 
 test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
@@ -50,11 +64,10 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
     await login(page);
     const sku = await createProduct(page, name, "Maroon", "1500");
     const phone = randomMobile();
-    const { invoiceNo } = await saveBill(page, sku, phone);
-    await waitForUpload(page);
-
-    const linkText = await page.getByRole("link", { name: /\/b\/[a-f0-9]{64}/ }).innerText();
-    const token = linkText.split("/b/")[1].trim();
+    const { invoiceNo, invoiceId } = await saveBill(page, sku, phone);
+    await sendManually(page);
+    await expect.poll(async () => (await dbRow(invoiceId)).pdf_key, { timeout: 30_000 }).not.toBeNull();
+    const token = (await dbRow(invoiceId)).share_token;
     expect(token).toMatch(/^[a-f0-9]{64}$/);
 
     // The public link works without a login
@@ -72,7 +85,6 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
     await login(page);
     const sku = await createProduct(page, `Dl ${uniq()}`, "Olive", "250");
     const { invoiceNo } = await saveBill(page, sku, randomMobile());
-    await waitForUpload(page);
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(download.suggestedFilename()).toBe(`${invoiceNo}_Priya_Share.pdf`);
   });
@@ -82,11 +94,7 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
     const sku = await createProduct(page, `Wa ${uniq()}`, "Navy", "900");
     const phone = randomMobile();
     await saveBill(page, sku, phone);
-    await waitForUpload(page);
-
-    const popupPromise = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "Send on WhatsApp" }).click();
-    const popup = await popupPromise;
+    const popup = await sendManually(page);
     // The browser may follow wa.me to api.whatsapp.com/send; both carry the number and the text.
     await expect.poll(() => popup.url()).toContain("phone=");
     const url = new URL(popup.url());
@@ -116,8 +124,7 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
     await saveBill(page, sku, null);
     await expect(page.getByRole("button", { name: "Print A4" })).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Send on WhatsApp" })).toBeDisabled();
-    await expect(page.getByText("No phone number on this bill")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Print A4" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "WhatsApp again (automatic)" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Print 80 mm" })).toBeEnabled();
   });
 
@@ -129,9 +136,8 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
 
     await login(page);
     const sku = await createProduct(page, `Cancel ${uniq()}`, "Rust", "100");
-    await saveBill(page, sku, randomMobile());
-    await waitForUpload(page);
-    const token = (await page.getByRole("link", { name: /\/b\/[a-f0-9]{64}/ }).innerText()).split("/b/")[1].trim();
+    const { invoiceId } = await saveBill(page, sku, randomMobile());
+    const token = (await dbRow(invoiceId)).share_token;
 
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     try {

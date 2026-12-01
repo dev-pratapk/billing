@@ -17,3 +17,21 @@ export async function login(page: Page) {
 export function nav(page: Page) {
   return page.locator("nav[aria-label='Main']:visible").first();
 }
+
+/** The strip that shows the bill just saved (there is no success page, ADR 0018). */
+export function lastBill(page: Page) {
+  return page.getByRole("status", { name: "Last bill" });
+}
+
+/** After Save: waits for the screen to clear for the next bill, returns the saved bill number. */
+export async function savedBillNo(page: Page): Promise<string> {
+  await expect(page.getByText("Scan an item, or search for one above.")).toBeVisible();
+  return (await lastBill(page).locator("span.font-semibold").first().innerText()).trim();
+}
+
+/** Opens the bill just saved (its page has PDF, print and WhatsApp). Returns its id. */
+export async function openLastBill(page: Page): Promise<string> {
+  await lastBill(page).getByRole("link", { name: "Open bill" }).click();
+  await expect(page).toHaveURL(/\/bills\/[0-9a-f-]{36}$/);
+  return page.url().split("/").pop()!;
+}

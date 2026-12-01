@@ -38,6 +38,8 @@ export const offlineBill = z.object({
   paymentMode: z.enum(["cash", "upi", "card", "mixed"]),
   /** Split payment in paise (paymentMode "mixed", ADR 0017). */
   payments: z.array(z.object({ mode: z.enum(["cash", "upi", "card"]), amount: z.number().int().min(1).max(1_000_000_000) })).max(3).optional(),
+  /** Send on WhatsApp once synced (printing happened on the laptop). ADR 0018. */
+  send: z.object({ whatsapp: z.boolean() }).optional(),
   subtotal: paise,
   billDiscountAmount: paise,
   roundOff: z.number().int().min(-100).max(100),

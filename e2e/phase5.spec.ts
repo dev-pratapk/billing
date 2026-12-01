@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { unzipSync, strFromU8 } from "fflate";
-import { login } from "./helpers";
+import { login, savedBillNo } from "./helpers";
 
 // Phase 5: dashboard, CSV exports, full backup.
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -24,8 +24,7 @@ async function saveBill(page: Page, sku: string) {
   await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
   await page.getByLabel("Walk-in").check();
   await page.getByRole("button", { name: /Save bill/ }).first().click();
-  await expect(page.getByText("Bill saved")).toBeVisible();
-  return (await page.getByText(/^VGR-\d{4,}$/).innerText()).trim();
+  return savedBillNo(page);
 }
 
 /** A price that puts a new sale above the 10th "Top 10 products" row today. */

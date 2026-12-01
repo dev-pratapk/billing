@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadBlob, printBlob } from "@/lib/bill-pdf/client";
@@ -46,7 +46,47 @@ export function offlineBillDocument(bill: OfflineBill, shop: Snapshot["shop"]): 
 }
 
 /** Success screen for a bill saved on the laptop (no internet). PDF and print work; WhatsApp after sync. */
-export function OfflineBillDone(props: { bill: OfflineBill; onNewBill: () => void } | { preloadOnly: true; onReady: () => void }) {
+export function OfflineBillDone(
+  props:
+    | { bill: OfflineBill; onNewBill: () => void }
+    | { preloadOnly: true; onReady: () => void }
+    | { printBill: OfflineBill; size: "a4" | "thermal80"; onPrinted: (ok: boolean) => void },
+) {
+  if ("printBill" in props) return <PrintNow bill={props.printBill} size={props.size} onPrinted={props.onPrinted} />;
+  return <DoneScreen {...props} />;
+}
+
+const printedBills = new Set<string>();
+
+/** Prints a bill saved on the laptop right after Save, with no internet (ADR 0018). Draws nothing. */
+function PrintNow({ bill, size, onPrinted }: { bill: OfflineBill; size: "a4" | "thermal80"; onPrinted: (ok: boolean) => void }) {
+  // Print once per bill, whatever the parent re-renders
+  const done = useRef(onPrinted);
+  useEffect(() => {
+    done.current = onPrinted;
+  });
+  useEffect(() => {
+    let live = true;
+    void getSnapshot()
+      .then((snap) => {
+        if (!snap) return false;
+        if (!live || printedBills.has(bill.clientId)) return true; // never twice for one bill
+        printedBills.add(bill.clientId);
+        printBlob(renderBillPdf(offlineBillDocument(bill, snap.shop), size).output("blob"));
+        return true;
+      })
+      .catch(() => false)
+      .then((ok) => {
+        if (live) done.current(ok);
+      });
+    return () => {
+      live = false;
+    };
+  }, [bill, size]);
+  return null;
+}
+
+function DoneScreen(props: { bill: OfflineBill; onNewBill: () => void } | { preloadOnly: true; onReady: () => void }) {
   const [doc, setDoc] = useState<BillDocument | null>(null);
   const bill = "bill" in props ? props.bill : null;
   const onReady = "preloadOnly" in props ? props.onReady : null;

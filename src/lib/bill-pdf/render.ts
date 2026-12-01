@@ -157,7 +157,7 @@ function layoutA4(doc: BillDocument): jsPDF {
 function layoutThermal(doc: BillDocument): jsPDF {
   // Height depends on the number of lines: header + items + totals + footer.
   const LOGO_H = 14;
-  const height = 95 + doc.items.length * 9 + (doc.shop.address ? 8 : 0) + (doc.logo ? LOGO_H + 2 : 0);
+  const height = 100 + doc.items.length * 9 + (doc.shop.address ? 8 : 0) + (doc.logo ? LOGO_H + 2 : 0);
   const pdf = new jsPDF({ unit: "mm", format: [80, height] });
   const left = 4;
   const right = 76;
@@ -215,6 +215,7 @@ function layoutThermal(doc: BillDocument): jsPDF {
   if (Number(doc.roundOff) !== 0) row("Round off", money(doc.roundOff));
   row("Grand Total", money(doc.grandTotal), true);
   if (Number(doc.saved) > 0) row("You saved", money(doc.saved));
+  row("Paid by", paymentText(doc.paymentMode, doc.payments, "Rs."));
   pdf.setFontSize(7.5);
   pdf.setFont("helvetica", "normal");
   pdf.text(doc.shop.footer || "Thank you! Visit again", 40, ty + 3, { align: "center" });

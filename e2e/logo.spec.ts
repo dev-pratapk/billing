@@ -21,6 +21,7 @@ test.describe("shop logo", () => {
   test("upload, show in Settings, draw on the bill PDF, refuse bad files, remove", async ({ page }) => {
     await login(page);
     await page.goto("/settings");
+    await page.waitForLoadState("networkidle"); // the file input needs the page to be interactive
 
     // Wrong type is refused before upload
     await page.getByLabel("Logo file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });

@@ -13,6 +13,11 @@ cd "$(dirname "$0")/.."
 
 echo "== typecheck";  pnpm -s typecheck
 echo "== lint";       pnpm -s lint
+if [ -d agent/node_modules ]; then
+  echo "== agent typecheck"; (cd agent && npx tsc -p tsconfig.json --noEmit)
+else
+  echo "== agent typecheck skipped (run 'npm install' in agent/ to include it)"
+fi
 echo "== unit tests"; pnpm -s test
 
 if [[ "${1:-}" == "--fast" ]]; then

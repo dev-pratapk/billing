@@ -1,11 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { formatPaise } from "@/lib/billing/money";
 import type { OfflineBill } from "@/lib/offline/types";
 
-type Props = { bill: OfflineBill; onNewBill: () => void } | { preloadOnly: true; onReady: () => void };
+type Props =
+  | { bill: OfflineBill; onNewBill: () => void }
+  | { preloadOnly: true; onReady: () => void }
+  /** Prints the bill right after an offline save, through this same cached code (ADR 0018). */
+  | { printBill: OfflineBill; size: "a4" | "thermal80"; onPrinted: (ok: boolean) => void };
 
 /**
  * The offline success screen, loaded in the browser only (its PDF code stays out of the server
@@ -22,6 +27,7 @@ export const OfflineBillDoneLazy = dynamic<Props>(
 );
 
 function SavedOnLaptopPlain(props: Props) {
+  if ("printBill" in props) return <PrintFailed onPrinted={props.onPrinted} />;
   if ("preloadOnly" in props) return null;
   const { bill, onNewBill } = props;
   return (
@@ -33,4 +39,9 @@ function SavedOnLaptopPlain(props: Props) {
       <Button className="h-14 w-full text-lg" onClick={onNewBill}>New Bill</Button>
     </div>
   );
+}
+
+function PrintFailed({ onPrinted }: { onPrinted: (ok: boolean) => void }) {
+  useEffect(() => onPrinted(false), [onPrinted]);
+  return null;
 }

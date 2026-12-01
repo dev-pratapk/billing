@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, savedBillNo } from "./helpers";
 
 // Phase 4: customers, bill history, bill detail, cancel.
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -31,8 +31,7 @@ async function saveBill(page: Page, sku: string, opts: { phone?: string; name?: 
   }
   if (opts.pay && opts.pay !== "cash") await page.getByRole("button", { name: opts.pay, exact: true }).click();
   await page.getByRole("button", { name: /Save bill/ }).first().click();
-  await expect(page.getByText("Bill saved")).toBeVisible();
-  return (await page.getByText(/^VGR-\d{4,}$/).innerText()).trim();
+  return savedBillNo(page);
 }
 
 test.describe("P4-01 customers", () => {
@@ -42,7 +41,6 @@ test.describe("P4-01 customers", () => {
     await login(page);
     const sku = await createProduct(page, `Cust item ${uniq()}`, "Lilac", "400", "10");
     await saveBill(page, sku, { phone, name, qty: 2 }); // 800
-    await page.getByRole("button", { name: "New Bill" }).click();
     await saveBill(page, sku, { phone, name, qty: 1 }); // 400
 
     await page.goto("/customers");

@@ -20,9 +20,9 @@ import { useOffline } from "@/components/offline-status";
 import { markOffline, runOnce, snapshotTooOld } from "@/lib/offline/engine";
 import { localLookup, localScan, localSearch } from "@/lib/offline/local-source";
 import { OfflineBillDoneLazy } from "@/components/offline-bill-done-lazy";
-import * as offlineStore from "@/lib/offline/store";
 import type { OfflineBill } from "@/lib/offline/types";
-import type { SavedBill } from "./bill-done";
+import * as offlineStore from "@/lib/offline/store";
+import { afterSaveServerSnapshot, afterSaveSnapshot, setAfterSave, subscribeAfterSave } from "@/lib/billing/after-save";
 import { dropHeld, heldServerSnapshot, heldSnapshot, holdBill, subscribeHeld, takeHeld } from "@/lib/billing/held";
 
 const heldWhen = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -44,7 +44,17 @@ type CartLine = {
 
 type PaymentMode = "cash" | "upi" | "card" | "mixed";
 
-type Saved = SavedBill;
+/** The bill just saved, shown in a strip above the next bill (no separate success page, ADR 0018). */
+type LastBill = {
+  invoiceId: string | null;
+  invoiceNo: string;
+  grandTotal: number;
+  offline: boolean;
+  printed: "queued" | "here" | "failed" | null;
+  whatsapp: boolean;
+  noPhoneForWhatsApp: boolean;
+  negativeStock: { sku: string; productName: string; stockQty: number }[];
+};
 
 /** An exchange starts from a paid bill: these items can come back, and the customer is fixed (ADR 0012). */
 export type ExchangeSource = {
@@ -88,7 +98,6 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const off = useOffline();
   // One id per bill: a retried save (online, or later from the laptop) never makes a second bill
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
-  const [savedOffline, setSavedOffline] = useState<OfflineBill | null>(null);
 
   // Bill on the laptop when it is set up and the server can't be reached (never for an exchange)
   const local = !exchange && (localOnly || (off.configured && (off.online === false || (typeof navigator !== "undefined" && !navigator.onLine))));
@@ -135,7 +144,10 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   // Split payment: rupees typed per mode (ADR 0017)
   const [split, setSplit] = useState<Record<PayMode, string>>({ cash: "", upi: "", card: "" });
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Saved | null>(null);
+  const [lastBill, setLastBill] = useState<LastBill | null>(null);
+  // An offline bill being printed on this laptop (through the offline screen's cached code)
+  const [offlinePrint, setOfflinePrint] = useState<{ bill: OfflineBill; size: "a4" | "thermal80" } | null>(null);
+  const after = useSyncExternalStore(subscribeAfterSave, afterSaveSnapshot, afterSaveServerSnapshot);
   const [saving, startSave] = useTransition();
   const [cameraOpen, setCameraOpen] = useState(false);
   const [, startScan] = useTransition();
@@ -199,7 +211,6 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   // Keyboard shortcuts (desktop): F2 scan, F4 customer, F8 save, Esc clear
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (saved) return;
       if (e.key === "F2") {
         e.preventDefault();
         scanRef.current?.focus();
@@ -321,8 +332,6 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     setPayment("cash");
     setSplit({ cash: "", upi: "", card: "" });
     setError(null);
-    setSaved(null);
-    setSavedOffline(null);
     setClientId(crypto.randomUUID());
     scanRef.current?.focus();
   }
@@ -408,6 +417,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       billDiscountValue: billDiscountValueSend,
       paymentMode: payment,
       payments: payment === "mixed" ? parts.map((p) => ({ mode: p.mode, amount: paiseToDbString(p.amount) })) : undefined,
+      send: { print: after.print ? after.size : null, whatsapp: after.whatsapp },
       shown: {
         subtotal: paiseToDbString(calc.subtotal),
         grandTotal: paiseToDbString(calc.grandTotal),
@@ -455,12 +465,26 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
               bdv === "" || bdv === "0" ? 0 : ((billDiscountType === "percent" ? parsePercentToBasis(bdv) : parseRupeesToPaise(bdv)) ?? 0),
             paymentMode: payment,
             payments: payment === "mixed" ? parts : undefined,
+            send: { whatsapp: after.whatsapp && Boolean(phoneSaved) },
             subtotal: calc.subtotal,
             billDiscountAmount: calc.billDiscountAmount,
             roundOff: calc.roundOff,
             grandTotal: calc.grandTotal,
           }));
-          setSavedOffline(bill);
+          // Printed here and now (the printer agent can't get it until the internet is back)
+          if (after.print) setOfflinePrint({ bill, size: after.size });
+          setLastBill({
+            invoiceId: null,
+            invoiceNo: bill.invoiceNo,
+            grandTotal: bill.grandTotal,
+            offline: true,
+            printed: after.print ? "queued" : null,
+            whatsapp: Boolean(bill.send?.whatsapp),
+            noPhoneForWhatsApp: after.whatsapp && !phoneSaved,
+            negativeStock: [],
+          });
+          toast.success(`${bill.invoiceNo} saved on this laptop`);
+          clearAll();
           void runOnce();
         } catch (err) {
           setError(err instanceof Error ? err.message : "Could not save the bill on this laptop.");
@@ -487,22 +511,23 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       if (exchange && "difference" in res) {
         const d = Math.round(Number(res.difference) * 100);
         toast.success(d >= 0 ? `Exchange saved. Customer pays ${inr(d)}.` : `Exchange saved. Give back ${inr(-d)}.`);
+        router.push("/");
+        return;
       }
-      setSaved({
+      // No success page: the next bill starts straight away; this one shows in the strip above
+      setLastBill({
         invoiceId: res.invoiceId,
         invoiceNo: res.invoiceNo,
-        grandTotal: res.grandTotal,
-        shareToken: res.shareToken,
+        grandTotal: Math.round(Number(res.grandTotal) * 100),
+        offline: false,
+        printed: res.queued?.print ? "queued" : null,
+        whatsapp: Boolean(res.queued?.whatsapp),
+        noPhoneForWhatsApp: after.whatsapp && !res.queued?.whatsapp,
         negativeStock: res.negativeStock,
       });
+      toast.success(`${res.invoiceNo} saved`);
+      clearAll();
     });
-  }
-
-  if (savedOffline) {
-    return <OfflineBillDoneLazy bill={savedOffline} onNewBill={clearAll} />;
-  }
-  if (saved) {
-    return <BillDone saved={saved} onNewBill={exchange ? () => router.push("/") : clearAll} />;
   }
 
   const calc = totals.ok && "calc" in totals ? totals.calc : null;
@@ -519,6 +544,19 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         <CameraScanner onCode={onCameraCode} onClose={() => setCameraOpen(false)} />
       )}
       <div className="space-y-5">
+        {lastBill && <LastBillStrip bill={lastBill} onClose={() => setLastBill(null)} />}
+        {offlinePrint && (
+          <OfflineBillDoneLazy
+            key={offlinePrint.bill.clientId}
+            printBill={offlinePrint.bill}
+            size={offlinePrint.size}
+            onPrinted={(ok) => {
+              const no = offlinePrint.bill.invoiceNo;
+              setLastBill((lb) => (lb && lb.invoiceNo === no ? { ...lb, printed: ok ? "here" : "failed" } : lb));
+              setOfflinePrint(null);
+            }}
+          />
+        )}
         {error && (
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 font-medium text-destructive">
             {error}
@@ -843,6 +881,37 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
           )}
         </section>
 
+        <section aria-label="After saving" className="space-y-3 rounded-xl border bg-card p-4">
+          <h2 className="text-base font-semibold">After saving</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex min-h-12 items-center gap-3 text-base">
+              <input type="checkbox" className="size-5 accent-primary" checked={after.print} onChange={(e) => setAfterSave({ print: e.target.checked })} />
+              Print bill
+            </label>
+            <div role="group" aria-label="Print size" className="inline-flex rounded-lg border p-0.5">
+              {(["thermal80", "a4"] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  aria-pressed={after.size === sz}
+                  disabled={!after.print}
+                  onClick={() => setAfterSave({ size: sz })}
+                  className={`h-10 rounded-md px-3 text-sm font-medium disabled:opacity-50 ${after.size === sz ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                >
+                  {sz === "a4" ? "A4" : "80 mm"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="flex min-h-12 items-center gap-3 text-base">
+            <input type="checkbox" className="size-5 accent-primary" checked={after.whatsapp} onChange={(e) => setAfterSave({ whatsapp: e.target.checked })} />
+            Send bill on WhatsApp
+          </label>
+          {after.whatsapp && !exchange && (walkIn || !normalisePhone(phone.trim())) && (
+            <p className="text-sm text-muted-foreground">Goes only when the bill has the customer&apos;s phone.</p>
+          )}
+        </section>
+
         {/* Totals: desktop side panel. Phones use the bottom bar below. */}
         <section aria-label="Totals" className="hidden space-y-3 rounded-xl border bg-background p-4 shadow-sm md:block">
           {calc ? (
@@ -881,12 +950,6 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     </div>
   );
 }
-
-/** The success screen draws the PDF (jspdf). Loaded in the browser only, so it stays out of the Worker. */
-const BillDone = dynamic(() => import("./bill-done").then((m) => m.BillDone), {
-  ssr: false,
-  loading: () => <p className="p-6 text-center text-muted-foreground">Preparing…</p>,
-});
 
 /** Loaded only when the camera button is pressed, so the zxing code stays out of the first load. */
 const CameraScanner = dynamic(() => import("./camera-scanner").then((m) => m.CameraScanner), {
@@ -946,6 +1009,36 @@ function LabeledInput({
  * Cash counter help: type what the customer handed over, see the change to give back.
  * Only a calculator on screen; nothing here is saved with the bill.
  */
+/** The bill just saved: number, total, what is being done with it, link to open it. */
+function LastBillStrip({ bill, onClose }: { bill: LastBill; onClose: () => void }) {
+  const notes = [
+    bill.printed === "queued" && "printing",
+    bill.printed === "here" && "printed",
+    bill.printed === "failed" && "could not print",
+    bill.whatsapp && (bill.offline ? "WhatsApp after sync" : "WhatsApp on the way"),
+    bill.noPhoneForWhatsApp && "no phone, not sent on WhatsApp",
+  ].filter(Boolean) as string[];
+  return (
+    <div role="status" aria-label="Last bill" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/5 px-3 py-2">
+      <p className="min-w-0 text-base">
+        <span className="font-semibold">{bill.invoiceNo}</span> saved{bill.offline ? " on this laptop" : ""} · <span className="tabular-nums">{inr(bill.grandTotal)}</span>
+        {notes.length > 0 && <span className="text-muted-foreground"> · {notes.join(" · ")}</span>}
+        {bill.negativeStock.length > 0 && (
+          <span className="block text-sm text-amber-700 dark:text-amber-400">
+            Below zero in stock: {bill.negativeStock.map((n) => `${n.productName} (${n.stockQty})`).join(", ")}. Fix the stock count.
+          </span>
+        )}
+      </p>
+      <span className="flex items-center gap-1">
+        {bill.invoiceId && (
+          <Link href={`/bills/${bill.invoiceId}`} className="inline-flex h-10 items-center rounded-lg border px-3 text-sm hover:bg-muted">Open bill</Link>
+        )}
+        <Button type="button" variant="ghost" className="h-10 px-3 text-sm" onClick={onClose} aria-label="Hide last bill">Hide</Button>
+      </span>
+    </div>
+  );
+}
+
 /** Amounts per mode for a split; shows what is left to collect. One empty mode can be filled with the rest. */
 function SplitInputs({ value, onChange, total }: { value: Record<PayMode, string>; onChange: (v: Record<PayMode, string>) => void; total: number }) {
   const typed = PAY_MODES.map((m) => (value[m].trim() === "" ? 0 : parseRupeesToPaise(value[m])));

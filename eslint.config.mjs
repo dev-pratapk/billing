@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "public/sw.js",
+    "agent/node_modules/**",
+    "agent/dist/**",
   ]),
 ]);
 

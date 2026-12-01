@@ -30,6 +30,8 @@ export const saveBillInput = z.object({
   paymentMode: z.enum(["cash", "upi", "card", "mixed"], { message: "Pick cash, UPI, card or split" }),
   /** Split payment amounts in rupees (paymentMode "mixed"). */
   payments: z.array(z.object({ mode: z.enum(["cash", "upi", "card"]), amount: money })).max(3).optional(),
+  /** After saving: print on the counter printer and/or send on WhatsApp, automatically (ADR 0018). */
+  send: z.object({ print: z.enum(["a4", "thermal80"]).nullable(), whatsapp: z.boolean() }).optional(),
   shown: z.object({
     subtotal: money,
     grandTotal: money,

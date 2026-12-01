@@ -401,3 +401,54 @@ export const invoicePayments = pgTable(
     uniqueIndex("invoice_payments_invoice_mode_idx").on(t.invoiceId, t.mode),
   ],
 );
+
+/**
+ * A program that sends bills for the shop (ADR 0018): the WhatsApp sender on the server, or the
+ * printer agent on the counter laptop. It logs in with a long random token (only its hash is kept).
+ */
+export const agents = pgTable(
+  "agents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** What the agent last reported: ready, needs_qr, logged_out, error. */
+    state: text("state"),
+    stateDetail: text("state_detail"),
+    /** WhatsApp link code (QR text) while the agent waits to be linked. */
+    qr: text("qr"),
+  },
+  (t) => [check("agents_kind", sql`${t.kind} in ('whatsapp','print')`)],
+);
+
+/** One automatic send or print of a bill. Picked up by the agent of the same kind. */
+export const billJobs = pgTable(
+  "bill_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    /** Print only: a4 or thermal80. */
+    printSize: text("print_size"),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    check("bill_jobs_kind", sql`${t.kind} in ('whatsapp','print')`),
+    check("bill_jobs_status", sql`${t.status} in ('pending','working','done','failed')`),
+    check("bill_jobs_print_size", sql`${t.printSize} is null or ${t.printSize} in ('a4','thermal80')`),
+    index("bill_jobs_queue_idx").on(t.kind, t.status, t.createdAt),
+    index("bill_jobs_invoice_idx").on(t.invoiceId),
+  ],
+);

@@ -5,6 +5,29 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Automatic print and WhatsApp, no success page (ADR 0018)
+
+- Owner asked: next bill straight after Save; print and WhatsApp by themselves, no page, no second tap;
+  unofficial WhatsApp library is fine. WhatsApp sender on a VPS, printer agent on the Windows laptop.
+- Bill screen: success page removed; a "Last bill" strip (number, total, printing / WhatsApp, stock
+  below zero, Open bill). "After saving" ticks: Print bill (80 mm / A4) and Send bill on WhatsApp,
+  remembered per device. Exchanges go back to a new bill. Offline: prints on the laptop at once
+  (through the cached offline code, once per bill), WhatsApp queued at sync.
+- DB (migration 0019): agents (key hash, state, QR), bill_jobs (queue, 5 attempts, final errors).
+- API: one catch-all route /api/agent/[...path] (heartbeat, jobs/claim, jobs/<id>, jobs/<id>/pdf)
+  with agent keys. Settings → Automatic print & WhatsApp (set up, key once, status, QR, failed jobs,
+  Try again). Bill page: history + Counter printer 80 mm / A4 + WhatsApp again.
+- agent/: Node program (Baileys 6.7.24 for WhatsApp, pdf-to-printer on Windows, same PDF code as the
+  app), test mode, Windows auto-start script, systemd unit, README.
+- 80 mm receipt now prints "Paid by" (it never showed the payment mode).
+- Worker: four agent routes added ~290 KiB (each route handler repeats Drizzle + schema); merged into
+  one route: 2,752 KiB gzip (limit 3 MB). Rule added to CLAUDE.md.
+- Tests: agent runner unit tests; e2e/auto-send.spec.ts runs the real agent in test mode (print +
+  WhatsApp files, bill link works, not-on-WhatsApp listed, turn off); older specs moved from the
+  success page to the strip / bill page; offline test counts exactly one print.
+- **Not tested here:** real WhatsApp (needs the shop phone to scan the QR) and a real printer.
+  **Pending:** production `pnpm db:migrate` (0013–0019); set up the VPS and the laptop (agent/README.md).
+
 ## 2026-12-01 · Phase 8: shop setup, stock and counter extras (docs/phase-8-plan.md, ADRs 0015–0017)
 
 Built every gap from docs/product-review.md except GST (#13) and credit/pay-later (#12), which the

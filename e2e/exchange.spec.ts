@@ -77,8 +77,9 @@ test.describe("exchange", () => {
     await expect(page.getByText("₹50.00").first()).toBeVisible();
     await page.getByLabel("Reason for the exchange").fill("Size too small");
     await saveBtn.click();
-    await expect(page.getByText("Bill saved")).toBeVisible();
+    // Straight back to a new bill (no success page)
     await expect(page.getByText("Exchange saved. Customer pays ₹50.00.")).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
 
     // Stock: Red back +1, Blue out −1
     expect(await stock(v.a.id)).toBe(4);

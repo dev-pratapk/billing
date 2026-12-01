@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { login } from "./helpers";
+import { lastBill, login, savedBillNo } from "./helpers";
 
 // Phase 7 offline billing on the counter laptop (ADR 0007). Network is cut with context.setOffline.
 // The service worker only runs in production builds, so "reload with no internet" is not covered here.
@@ -78,18 +78,32 @@ test.describe("offline billing", () => {
     await page.getByLabel("Customer phone").fill(phone);
     await expect(page.getByText("New customer. Add their name.")).toBeVisible();
     await page.getByLabel("Customer name").fill("Meena Offline");
+    // Print right after saving: with no internet it prints from the laptop itself.
+    // Headless Chromium can't show a print window: count the hidden print frames instead.
+    await page.evaluate(() => {
+      const w = window as unknown as { __prints: number };
+      w.__prints = 0;
+      const append = Node.prototype.appendChild;
+      Node.prototype.appendChild = function <T extends Node>(this: Node, n: T): T {
+        if (n instanceof HTMLIFrameElement && n.src.startsWith("blob:")) {
+          w.__prints++;
+          return n;
+        }
+        return append.call(this, n) as T;
+      };
+    });
+    await page.getByLabel("Print bill").check();
     await page.getByRole("button", { name: /Save bill/ }).first().click();
-    await expect(page.getByText("Bill saved on this laptop")).toBeVisible();
-    const no1 = (await page.locator("p.text-4xl").innerText()).trim();
+    const no1 = await savedBillNo(page);
     expect(no1).toMatch(/^VGR-\d{4,}$/);
+    await expect(lastBill(page)).toContainText("saved on this laptop");
+    await expect(lastBill(page)).toContainText("printed");
+    expect(await page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
+    await expect(lastBill(page)).toContainText("WhatsApp after sync");
     await expect(bar(page)).toContainText("Offline · 1 bill waiting on this laptop");
-
-    // The PDF works with no internet
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
-    expect(download.suggestedFilename()).toContain(no1);
+    await page.getByLabel("Print bill").uncheck();
 
     // Bill 2: walk-in, same item found by searching its name (stock will go below zero on sync)
-    await page.getByRole("button", { name: "New Bill" }).click();
     await page.getByLabel("Search items").fill(productName);
     await page.getByRole("button", { name: new RegExp(productName) }).first().click();
     await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
@@ -99,8 +113,8 @@ test.describe("offline billing", () => {
     await page.getByLabel("Cash ₹").fill("100");
     await page.getByRole("button", { name: "Rest in UPI" }).click();
     await page.getByRole("button", { name: /Save bill/ }).first().click();
-    await expect(page.getByText("Bill saved on this laptop")).toBeVisible();
-    const no2 = (await page.locator("p.text-4xl").innerText()).trim();
+    const no2 = await savedBillNo(page);
+    await expect(lastBill(page)).toContainText("no phone, not sent on WhatsApp");
     expect(Number(no2.slice(4))).toBe(Number(no1.slice(4)) + 1);
     await expect(bar(page)).toContainText("2 bills waiting");
 
@@ -147,6 +161,12 @@ test.describe("offline billing", () => {
       [no2],
     );
     expect(parts.rows).toEqual([{ mode: "cash", amount: "100.00" }, { mode: "upi", amount: "200.00" }]);
+    // Synced bill 1 is queued for WhatsApp (it was printed on the laptop, so no print job); bill 2 had no phone
+    const jobs = await pool.query<{ invoice_no: string; kind: string }>(
+      `select i.invoice_no, j.kind from bill_jobs j join invoices i on i.id = j.invoice_id where i.invoice_no = any($1) order by i.invoice_no`,
+      [[no1, no2]],
+    );
+    expect(jobs.rows).toEqual([{ invoice_no: no1, kind: "whatsapp" }]);
     const stock = await pool.query<{ stock_qty: number }>(`select stock_qty from product_variants where id = $1`, [variantId]);
     expect(stock.rows[0].stock_qty).toBe(-1); // 1 in stock, 2 sold offline
 
@@ -173,8 +193,7 @@ test.describe("offline billing", () => {
     await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
     await page.getByLabel("Walk-in").check();
     await page.getByRole("button", { name: /Save bill/ }).first().click();
-    await expect(page.getByText("Bill saved on this laptop")).toBeVisible();
-    const no = (await page.locator("p.text-4xl").innerText()).trim();
+    const no = await savedBillNo(page);
     // Back online: the laptop syncs by itself (no button needed)
     await context.setOffline(false);
     await expect(bar(page)).toContainText("offline billing ready", { timeout: 20_000 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { lastBill, login, openLastBill, savedBillNo } from "./helpers";
 
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -65,11 +65,12 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(totals(page)).toContainText(money(340));
 
     await page.getByRole("button", { name: /Save bill/ }).click();
-    await expect(page.getByText("Bill saved")).toBeVisible();
-    await expect(page.getByText(/^VGR-\d{4,}$/)).toBeVisible();
-    await expect(page.getByText(money(2160), { exact: true })).toBeVisible();
-    // Phase 3: the PDF is stored once the bill is saved, so download and print are ready
-    await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled({ timeout: 30_000 });
+    // No success page: the screen is ready for the next bill, the saved one shows in a strip
+    expect(await savedBillNo(page)).toMatch(/^VGR-\d{4,}$/);
+    await expect(lastBill(page)).toContainText(money(2160));
+    // Its page has download and print
+    await openLastBill(page);
+    await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Print A4" })).toBeEnabled();
 
     // Stock: Red 5 − 2 = 3, Green 5 − 1 = 4
@@ -95,9 +96,8 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(page.getByLabel("Customer phone")).toBeDisabled();
     await expect(totals(page)).toContainText(money(500));
     await page.getByRole("button", { name: /Save bill/ }).click();
-    await expect(page.getByText("Bill saved")).toBeVisible();
-    await page.getByRole("button", { name: "New Bill" }).click();
-    await expect(page.getByText("Scan an item, or search for one above.")).toBeVisible();
+    await savedBillNo(page);
+    await expect(lastBill(page)).toContainText(money(500));
   });
 
   test("a new phone number saves the customer; the same number shows the history next time", async ({ page }) => {
@@ -112,9 +112,8 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(page.getByText("New customer. Add their name.")).toBeVisible();
     await page.getByLabel("Customer name").fill("Priya Test");
     await page.getByRole("button", { name: /Save bill/ }).click();
-    await expect(page.getByText("Bill saved")).toBeVisible();
+    await savedBillNo(page);
 
-    await page.getByRole("button", { name: "New Bill" }).click();
     await scan(page, sku);
     await page.getByLabel("Customer phone").fill(phone);
     // Dev server compiles each server action on first use, so allow a little longer here.
@@ -122,7 +121,7 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(page.getByLabel("Customer name")).toHaveValue("Priya Test", { timeout: 15_000 });
   });
 
-  test("going below zero warns on the success screen, round-off is shown", async ({ page }) => {
+  test("going below zero warns after saving, round-off is shown", async ({ page }) => {
     const name = `Neg ${uniq()}`;
     await login(page);
     const { Black: sku } = await createProduct(page, name, [{ color: "Black", price: "1050.50", stock: "0" }]);
@@ -132,9 +131,10 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(totals(page)).toContainText("Round off");
     await expect(totals(page)).toContainText("+ ₹0.50");
     await page.getByRole("button", { name: /Save bill/ }).click();
-    await expect(page.getByRole("status")).toContainText("below zero in stock");
-    await expect(page.getByRole("status")).toContainText("-1 pcs");
-    await expect(page.getByText(money(1051), { exact: true })).toBeVisible();
+    await savedBillNo(page);
+    await expect(lastBill(page)).toContainText("Below zero in stock");
+    await expect(lastBill(page)).toContainText(`${name} (-1)`);
+    await expect(lastBill(page)).toContainText(money(1051));
   });
 
   test("a bill with a bad discount is not saved and says what is wrong", async ({ page }) => {
@@ -175,8 +175,7 @@ test.describe("P2-02..P2-05 billing", () => {
 
     // F8 with a bill ready saves it (UPI not needed: cash is the default)
     await page.keyboard.press("F8");
-    await expect(page.getByText("Bill saved")).toBeVisible();
-    await page.getByRole("button", { name: "New Bill" }).click();
+    await savedBillNo(page);
 
     // Remove a line
     await scan(page, sku);

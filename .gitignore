@@ -56,3 +56,6 @@ next-env.d.ts
 # Personal Claude Code notes / settings
 CLAUDE.local.md
 .claude/settings.local.json
+
+# agent built for e2e tests (ADR 0018)
+/.e2e-agent/

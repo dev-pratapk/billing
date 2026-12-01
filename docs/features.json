@@ -550,7 +550,7 @@
         "All combinations are added as rows; existing combinations are not repeated"
       ],
       "passes": true,
-      "notes": "Size \u00d7 colour helper on the product form. e2e/products-setup.spec.ts."
+      "notes": "Size × colour helper on the product form. e2e/products-setup.spec.ts."
     },
     {
       "id": "P8-03",
@@ -673,6 +673,59 @@
       ],
       "passes": true,
       "notes": "/customers/new. e2e/billing-extras.spec.ts."
+    },
+    {
+      "id": "P8-13",
+      "phase": 8,
+      "category": "billing",
+      "description": "Next bill right after Save (no success page)",
+      "steps": [
+        "Save clears the screen for the next bill and focuses the scanner",
+        "The saved bill shows in a strip with its number, total, what happens to it and Open bill",
+        "Stock below zero is warned in the strip"
+      ],
+      "passes": true,
+      "notes": "Last bill strip. e2e/billing.spec.ts, auto-send.spec.ts. ADR 0018."
+    },
+    {
+      "id": "P8-14",
+      "phase": 8,
+      "category": "billing",
+      "description": "Print and WhatsApp ticks queue the bill automatically",
+      "steps": [
+        "After saving: Print bill (80 mm / A4) and Send bill on WhatsApp, remembered on the device",
+        "Save queues the jobs; WhatsApp only with a mobile number; a retried save never queues twice",
+        "Offline bills print on the laptop at once and go on WhatsApp after sync",
+        "The bill page shows the history and can print or send again"
+      ],
+      "passes": true,
+      "notes": "bill_jobs queue; offline prints once on the laptop. e2e/auto-send.spec.ts, offline.spec.ts."
+    },
+    {
+      "id": "P8-15",
+      "phase": 8,
+      "category": "settings",
+      "description": "Agents set up and watched from Settings",
+      "steps": [
+        "Owner makes a login key per agent (shown once) and can turn it off",
+        "Settings shows online/off, WhatsApp QR to link, printer status, bills waiting",
+        "Failed jobs are listed with Try again"
+      ],
+      "passes": true,
+      "notes": "Settings → Automatic print & WhatsApp; QR via heartbeat. e2e/auto-send.spec.ts."
+    },
+    {
+      "id": "P8-16",
+      "phase": 8,
+      "category": "agent",
+      "description": "Agent program: WhatsApp sender (VPS) and counter printer (Windows)",
+      "steps": [
+        "WhatsApp sender links by QR and sends the bill PDF with the message, spaced out; not-on-WhatsApp is not retried",
+        "Counter printer prints silently on the laptop printer, also bills made on a phone",
+        "Starts by itself (systemd on the server, scheduled task on Windows); README explains setup"
+      ],
+      "passes": false,
+      "notes": "Agent runs in test mode in e2e/auto-send.spec.ts. Still to check by hand: link the shop WhatsApp by QR on the VPS and print on the Windows laptop (agent/README.md)."
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { login } from "./helpers";
+import { login, savedBillNo } from "./helpers";
 
 // Phase 8 billing and customers: split payment (P8-10), hold bill (P8-11), add customer (P8-12).
 config({ path: ".env.local" });
@@ -40,7 +40,7 @@ test("split payment: amounts must add up; saved per mode and shown on the bill",
     await expect(page.getByLabel("UPI ₹")).toHaveValue("700");
     await expect(page.getByTestId("split-left")).toHaveText("Adds up to the bill");
     await page.getByRole("button", { name: /Save bill/ }).first().click();
-    await expect(page.getByText("Bill saved")).toBeVisible();
+    await savedBillNo(page);
 
     const r = await pool.query<{ id: string; invoice_no: string; payment_mode: string; parts: string }>(
       `select i.id, i.invoice_no, i.payment_mode, string_agg(p.mode || ':' || p.amount, ',' order by p.mode) as parts

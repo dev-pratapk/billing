@@ -1,3 +1,6 @@
+import { jobsForBill } from "@/lib/agents/server";
+import { waNumber } from "@/lib/bill-pdf/whatsapp";
+import { BillSending } from "../_components/bill-sending";
 import { paymentText } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,7 +29,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [me, doc] = await Promise.all([requireUser(), getBillDocument(id)]);
   if (!doc) notFound();
-  const [returns, review] = await Promise.all([getBillReturnState(id), getBillReview(id)]);
+  const [returns, review, jobs] = await Promise.all([getBillReturnState(id), getBillReview(id), jobsForBill(id)]);
   const refundedPaise = returns?.history.reduce((sum, r) => sum + r.refundPaise, 0) ?? 0;
   const grandPaise = Math.round(Number(doc.grandTotal) * 100);
 
@@ -121,6 +124,13 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             hasReturns={(returns?.history.length ?? 0) > 0}
             canCancel={canCancelBill(me.role)}
           />
+          {doc.status === "paid" && (
+            <BillSending
+              invoiceId={doc.invoiceId}
+              canWhatsApp={Boolean(waNumber(doc.customer?.phone))}
+              jobs={jobs.map((j) => ({ id: j.id, kind: j.kind, printSize: j.printSize, status: j.status, lastError: j.lastError, at: (j.doneAt ?? j.createdAt).toISOString() }))}
+            />
+          )}
         </aside>
       </div>
 
