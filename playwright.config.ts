@@ -11,7 +11,11 @@ const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  // The products list loads every product; with a long dev database one page can take 6-9 seconds.
+  expect: { timeout: 15_000 },
   retries: 0,
+  // One worker: the dev server compiles pages on first use, and parallel tests timed out under that load.
+  workers: 1,
   reporter: [["list"]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",

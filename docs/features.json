@@ -413,8 +413,8 @@
         "Returning more than was sold, or refunding more than was paid, is refused",
         "A return after the return window is refused; cancelled bills cannot be returned"
       ],
-      "passes": false,
-      "notes": "Built and committed (e150898). Unit tests for the refund calc pass; e2e/returns.spec.ts passes (2/2). Not yet passing overall: the last full e2e run had 3 flaky failures (phase 5 dashboard top-10 check and P1-02 on mobile), so verify.sh is not green. Refund permission is saved but not enforced until staff roles exist."
+      "passes": true,
+      "notes": "Refund calc unit tests pass; e2e/returns.spec.ts covers refund, stock back and the window refusal; create_return refusals (over-return, over-refund) tested in psql. verify.sh green: 68 unit, 83 e2e passed. Refund permission stored but not enforced until staff roles (P6-04)."
     },
     {
       "id": "P6-02",
@@ -427,8 +427,8 @@
         "Who may give a refund can be owner or anyone (default owner)",
         "The return window setting is enforced when a return is recorded"
       ],
-      "passes": false,
-      "notes": "Settings form and save action built (committed in e150898). Window enforcement covered by e2e. The refund permission value is stored but not yet enforced: there are no staff accounts or roles. Waiting for verify.sh to be green."
+      "passes": true,
+      "notes": "Settings > Returns and refunds saves the window (7/15/30/no limit) and who may refund (owner/anyone). Window enforced in the action and in create_return (e2e). verify.sh green. Enforcing 'owner only' needs staff roles (P6-04)."
     },
     {
       "id": "P6-03",

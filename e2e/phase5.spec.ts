@@ -28,6 +28,16 @@ async function saveBill(page: Page, sku: string) {
   return (await page.getByText(/^VGR-\d{4,}$/).innerText()).trim();
 }
 
+/** A price that puts a new sale above the 10th "Top 10 products" row today. */
+async function priceAboveTopTen(page: Page): Promise<string> {
+  await page.goto("/dashboard");
+  const rows = await page.locator("ol.divide-y.rounded-xl").first().locator("li").all();
+  if (rows.length < 10) return "1000";
+  // Row text ends with "· ₹1,234"; keep the digits and the decimal point
+  const tenth = Number((await rows[9].innerText()).split("·").pop()!.replace(/[^0-9.]/g, ""));
+  return String(Math.ceil(tenth) + 1000);
+}
+
 const cardValue = (page: Page, title: string) =>
   page.locator("section[aria-label='Key numbers'] > div", { hasText: title }).locator("p.text-2xl");
 
@@ -35,7 +45,10 @@ test.describe("P5-01 dashboard", () => {
   test("cards move when a bill is saved, charts render, range buttons work", async ({ page }) => {
     const name = `Dash ${uniq()}`;
     await login(page);
-    const sku = await createProduct(page, name, "Sky", "99999", "10"); // high price: lands in the top 10
+    // Other runs leave sales in the same dev database, so price this product just above the
+    // current 10th place (or at 1000 when the list is not full). Then it is guaranteed to land in the top 10.
+    const price = await priceAboveTopTen(page);
+    const sku = await createProduct(page, name, "Sky", price, "10");
 
     await page.goto("/dashboard");
     const before = Number((await cardValue(page, "Today's bills").innerText()).trim());
