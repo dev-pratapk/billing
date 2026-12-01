@@ -104,6 +104,8 @@ export type BillRow = {
   pdfKey: string | null;
   /** Total refunded on this bill so far ("0.00" when nothing was returned). */
   refunded: string;
+  /** Saved from offline with a difference to check (ADR 0007). */
+  needsReview: boolean;
 };
 
 function billConds(f: BillFilters) {
@@ -114,6 +116,7 @@ function billConds(f: BillFilters) {
   if (to) conds.push(lte(invoices.invoiceDate, to));
   if (f.paymentMode && ["cash", "upi", "card", "mixed"].includes(f.paymentMode)) conds.push(eq(invoices.paymentMode, f.paymentMode));
   if (f.status === "paid" || f.status === "cancelled") conds.push(eq(invoices.status, f.status));
+  if (f.status === "review") conds.push(eq(invoices.needsReview, true));
   if (f.customerId) conds.push(eq(invoices.customerId, f.customerId));
   if (f.q?.trim()) {
     const p = like(f.q.trim());
@@ -144,6 +147,7 @@ export async function listBills(f: BillFilters, page: { limit: number; offset: n
       paymentMode: invoices.paymentMode,
       status: invoices.status,
       pdfKey: invoices.pdfKey,
+      needsReview: invoices.needsReview,
       refunded: sql<string>`coalesce((select sum(r.refund_amount) from returns r where r.invoice_id = ${invoices.id}), 0)::text`,
     })
     .from(invoices)
@@ -165,3 +169,13 @@ export async function itemCounts(invoiceIds: string[]): Promise<Record<string, n
   return Object.fromEntries(rows.map((r) => [r.invoiceId, Number(r.n)]));
 }
 
+
+/** The offline review flag and note of one bill (ADR 0007). */
+export async function getBillReview(invoiceId: string) {
+  const [r] = await getDb()
+    .select({ needsReview: invoices.needsReview, note: invoices.reviewNote, offline: sql<boolean>`${invoices.offlineDeviceId} is not null` })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId))
+    .limit(1);
+  return r ?? null;
+}

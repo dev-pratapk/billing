@@ -8,6 +8,7 @@ import { istToday } from "@/lib/billing/dates";
 import { Pager } from "@/components/pager";
 import { countBills, itemCounts, listBills } from "@/lib/billing/history";
 import { pageInfo, parsePage } from "@/lib/paging";
+import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Bills" };
 
@@ -20,7 +21,7 @@ export default async function BillsPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; pay?: string; status?: string; q?: string; page?: string }>;
 }) {
-  const sp = await searchParams;
+  const [sp, me] = await Promise.all([searchParams, requireUser()]);
   const from = sp.from && DATE.test(sp.from) ? sp.from : "";
   const to = sp.to && DATE.test(sp.to) ? sp.to : "";
   const filters = { from, to, paymentMode: sp.pay ?? "", status: sp.status ?? "", q: sp.q ?? "" };
@@ -34,7 +35,13 @@ export default async function BillsPage({
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title="Bills" description="Every bill, newest first. Open one to print, resend, return items or cancel." />
-        <Link href="/bills/returns" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Returns</Link>
+        <div className="flex flex-wrap gap-2">
+          {me.role === "owner" && (
+            <Link href="/bills/day-end" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Day end</Link>
+          )}
+          <Link href="/bills/returns" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Returns</Link>
+          <Link href="/bills/void" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Void numbers</Link>
+        </div>
       </div>
 
       <form className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
@@ -61,6 +68,7 @@ export default async function BillsPage({
             <option value="">All</option>
             <option value="paid">Paid</option>
             <option value="cancelled">Cancelled</option>
+            <option value="review">Needs check (offline)</option>
           </select>
         </label>
         <label className="space-y-1 text-sm lg:col-span-1">
@@ -83,7 +91,7 @@ export default async function BillsPage({
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     <span className="tabular-nums">{b.invoiceNo}</span>
-                    <BillStatusBadge status={b.status} refunded={b.refunded} />
+                    <BillStatusBadge status={b.status} refunded={b.refunded} needsReview={b.needsReview} />
                   </p>
                   <p className="truncate text-sm text-muted-foreground">
                     {when.format(b.invoiceDate)} · {b.customerName ?? b.customerPhone ?? "Walk-in"} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}

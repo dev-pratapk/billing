@@ -455,6 +455,76 @@
       ],
       "passes": true,
       "notes": "Built (ADR 0013): role + active on users; Settings > Staff logins (add, new password, turn off/on); turned-off logins refused at sign-in; My account password change; owner-only Settings, Dashboard, exports, logo, cancel; refunds follow the setting. e2e/staff.spec.ts + unit roles.test.ts. verify.sh green (81 unit, 109 e2e)."
+    },
+    {
+      "id": "P7-01",
+      "phase": 7,
+      "category": "offline",
+      "description": "Owner turns offline billing on or off for the counter laptop",
+      "steps": [
+        "Settings > Offline billing: 'Use this laptop for offline billing' (owner only)",
+        "The laptop gets reserved bill numbers and a copy of products, prices, stock and customers",
+        "Turning it off is refused while bills are waiting, and voids the unused reserved numbers",
+        "Phones that were never set up stay online-only"
+      ],
+      "passes": true,
+      "notes": "Settings > Offline billing (owner only; API refuses staff). Set-up reserves 50 numbers and downloads the laptop copy. Turn off is refused while bills wait (e2e) and voids unused numbers (e2e + Postgres). Laptops not set up never show the bar or bill offline. verify.sh green (89 unit, 112 e2e)."
+    },
+    {
+      "id": "P7-02",
+      "phase": 7,
+      "category": "offline",
+      "description": "Bill with no internet on the set-up laptop",
+      "steps": [
+        "With no internet, New Bill scans, searches and finds customers from the laptop copy",
+        "Saving uses the next reserved number and keeps the bill on the laptop",
+        "The PDF downloads and prints from the laptop",
+        "If numbers run out or the copy is over a day old, offline billing stops with a plain message",
+        "Reloading the page with no internet opens the offline bill screen"
+      ],
+      "passes": true,
+      "notes": "e2e/offline.spec.ts: scan, search by name and new-customer lookup from the laptop copy; save uses the next reserved number; PDF downloads offline; numbers-run-out and day-old-copy messages. Reload with no internet (service worker, production only) checked on the Workers preview build: opens /offline-bill, bill saved and synced (ADR 0007)."
+    },
+    {
+      "id": "P7-03",
+      "phase": 7,
+      "category": "offline",
+      "description": "Waiting bills sync as soon as the internet is back, never twice, never lost",
+      "steps": [
+        "Status bar shows Online / Offline (N bills waiting) / Syncing",
+        "Bills sync oldest first with the same bill number and the time they were made",
+        "A retry after a dropped connection does not make a second bill",
+        "A bill leaves the laptop only after the server confirms it",
+        "Stock goes down on sync (negative allowed); a new customer made offline is saved by phone number"
+      ],
+      "passes": true,
+      "notes": "Status bar Online / Offline (N waiting) / Syncing (e2e). Sync oldest first with the same number and creation time; a duplicate retry returns the saved bill (e2e + API + Postgres); bills stay while the server fails (e2e with a failing route); stock goes to -1 and the new customer is saved by phone (e2e)."
+    },
+    {
+      "id": "P7-04",
+      "phase": 7,
+      "category": "offline",
+      "description": "Offline bills with a price difference are saved and marked for checking",
+      "steps": [
+        "A synced bill whose totals don't add up or whose price differs from today's is saved, not refused",
+        "It shows a CHECK badge with a note in Bills and on the bill",
+        "The owner can mark it checked"
+      ],
+      "passes": true,
+      "notes": "Price changed while offline: bill saved with needs_review and note 'was ₹300.00 on the laptop, now ₹350.00' (e2e); CHECK badge + 'Needs check' filter; owner taps Mark checked (e2e). Totals mismatch flagged, not refused (unit)."
+    },
+    {
+      "id": "P7-05",
+      "phase": 7,
+      "category": "offline",
+      "description": "Every bill number is accounted for, and day end waits for sync",
+      "steps": [
+        "Bills > Void numbers lists reserved numbers that were never used",
+        "Day end shows today's money by payment mode",
+        "Day end refuses final numbers while this laptop has bills waiting"
+      ],
+      "passes": true,
+      "notes": "Bills > Void numbers lists unused reserved numbers after a laptop is turned off (e2e). Day end (owner) shows today's money by mode after refunds and shows 'Not final yet' while this laptop has bills waiting (e2e)."
     }
   ]
 }

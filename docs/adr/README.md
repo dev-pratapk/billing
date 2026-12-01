@@ -12,7 +12,7 @@ supersedes the old one; don't edit history.
 | [0004](0004-gapless-bill-numbers.md) | Gapless bill numbers from a counter row | Accepted |
 | [0005](0005-no-cache-components-simple-sw.md) | Cache Components off; small hand-written service worker | Accepted |
 | [0006](0006-bill-share-link.md) | Bill links via /b/{token}, not R2 presigned URLs | Accepted |
-| [0007](0007-offline-billing.md) | Offline billing on the laptop: block-reserved numbers, idempotent sync | Accepted in principle |
+| [0007](0007-offline-billing.md) | Offline billing on the laptop: block-reserved numbers, idempotent sync | Accepted (Phase 7) |
 | [0008](0008-returns-accounting.md) | Returns: paid-share refunds, no cancel after a return, refunds count on their own day | Accepted |
 | [0009](0009-lists-paging-and-app-states.md) | Paged lists, newest-first products, loading / error / not-found pages | Accepted |
 | [0010](0010-customer-and-bill-screens.md) | Customer edit (not phone), WhatsApp per bill, returned badges, Returns page, cancel dialog | Accepted |

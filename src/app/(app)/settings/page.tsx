@@ -9,12 +9,14 @@ import { CategoryManager } from "./_components/category-manager";
 import { ShopForm } from "./_components/shop-form";
 import { ReturnForm } from "./_components/return-form";
 import { LogoForm } from "./_components/logo-form";
+import { OfflineSetup } from "./_components/offline-setup";
+import { activeDevices } from "@/lib/offline/server";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   await requireOwner();
-  const [categories, shop] = await Promise.all([listCategories(), getShopSettings()]);
+  const [categories, shop, devices] = await Promise.all([listCategories(), getShopSettings(), activeDevices()]);
   return (
     <>
       <PageHeader title="Settings" description="Shop details and the lists the shop uses." />
@@ -30,6 +32,11 @@ export default async function SettingsPage() {
           <p className="text-sm text-muted-foreground">Add a login for each person, reset a password, or turn a login off.</p>
         </div>
         <Link href="/settings/staff" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Manage staff logins</Link>
+      </section>
+
+      <section className="mb-10 space-y-3">
+        <h2 className="text-lg font-semibold">Offline billing</h2>
+        <OfflineSetup devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt ? d.lastSeenAt.toISOString() : null }))} />
       </section>
 
       <section className="mb-10 space-y-3">

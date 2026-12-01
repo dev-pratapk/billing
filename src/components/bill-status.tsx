@@ -4,10 +4,17 @@ import { formatPaise } from "@/lib/billing/money";
 const toPaise = (v: string) => Math.round(Number(v) * 100);
 
 /** CANCELLED / RETURNED badge for a bill (ADR 0008: a bill with returns stays paid). */
-export function BillStatusBadge({ status, refunded }: { status: string; refunded: string }) {
-  if (status === "cancelled") return <Badge variant="destructive">CANCELLED</Badge>;
-  if (toPaise(refunded) > 0) return <Badge variant="secondary">RETURNED</Badge>;
-  return null;
+export function BillStatusBadge({ status, refunded, needsReview = false }: { status: string; refunded: string; needsReview?: boolean }) {
+  return (
+    <>
+      {status === "cancelled" ? (
+        <Badge variant="destructive">CANCELLED</Badge>
+      ) : toPaise(refunded) > 0 ? (
+        <Badge variant="secondary">RETURNED</Badge>
+      ) : null}
+      {needsReview && <Badge variant="outline" className="border-amber-500 text-amber-800 dark:text-amber-300">CHECK</Badge>}
+    </>
+  );
 }
 
 /** The bill amount in a list: struck through when cancelled, net of refunds when items came back. */

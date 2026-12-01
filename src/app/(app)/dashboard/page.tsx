@@ -16,7 +16,7 @@ import {
   topProducts,
   type Period,
 } from "@/lib/dashboard/queries";
-import { HorizontalBars, SalesLine } from "./_components/charts";
+import { HorizontalBars, SalesLine } from "./_components/charts-lazy";
 
 export const metadata: Metadata = { title: "Dashboard" };
 

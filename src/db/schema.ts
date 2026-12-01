@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  type AnyPgColumn,
   index,
   integer,
   numeric,
@@ -183,6 +184,13 @@ export const invoices = pgTable(
     shareToken: text("share_token").unique(),
     whatsappSentAt: timestamp("whatsapp_sent_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** Offline bills (ADR 0007): the laptop's own id for the bill, so a retried sync never saves it twice. */
+    clientId: uuid("client_id").unique(),
+    /** Which laptop made it offline. Null for bills saved online. */
+    offlineDeviceId: uuid("offline_device_id").references((): AnyPgColumn => offlineDevices.id, { onDelete: "set null" }),
+    /** Saved from offline with totals or prices that need a look; the owner marks it checked. */
+    needsReview: boolean("needs_review").notNull().default(false),
+    reviewNote: text("review_note"),
   },
   (t) => [
     check(
@@ -291,3 +299,46 @@ export const returnItems = pgTable(
     index("return_items_invoice_item_idx").on(t.invoiceItemId),
   ],
 );
+
+/* ------------------------------------------------------------------ */
+/* Offline billing on the counter laptop (ADR 0007, Phase 7)           */
+/* ------------------------------------------------------------------ */
+
+/** A laptop the owner set up for offline billing. */
+export const offlineDevices = pgTable("offline_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Set when offline billing is turned off for it; its unused numbers are then void. */
+  retiredAt: timestamp("retired_at", { withTimezone: true }),
+});
+
+/** Bill numbers reserved for one laptop: last_invoice_seq values from_seq..to_seq (inclusive). */
+export const billNumberBlocks = pgTable(
+  "bill_number_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => offlineDevices.id, { onDelete: "restrict" }),
+    prefix: text("prefix").notNull(),
+    fromSeq: integer("from_seq").notNull(),
+    toSeq: integer("to_seq").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("bill_number_blocks_range", sql`${t.fromSeq} >= 1 and ${t.toSeq} >= ${t.fromSeq}`),
+    index("bill_number_blocks_device_idx").on(t.deviceId),
+  ],
+);
+
+/** Reserved bill numbers that were never used (laptop turned off). Listed so every number is accounted for. */
+export const voidBillNumbers = pgTable("void_bill_numbers", {
+  invoiceNo: text("invoice_no").primaryKey(),
+  deviceId: uuid("device_id").references(() => offlineDevices.id, { onDelete: "set null" }),
+  reason: text("reason").notNull(),
+  voidedAt: timestamp("voided_at", { withTimezone: true }).notNull().defaultNow(),
+});
+

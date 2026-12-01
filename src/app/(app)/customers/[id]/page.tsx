@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { BillAmount, BillStatusBadge } from "@/components/bill-status";
-import { BillWhatsAppButton } from "../_components/bill-whatsapp-button";
+import { BillWhatsAppButton } from "../_components/bill-whatsapp-button-lazy";
 import { CustomerEdit } from "../_components/customer-edit";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
@@ -69,7 +69,7 @@ export default async function CustomerPage({
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
                     {b.invoiceNo}
-                    <BillStatusBadge status={b.status} refunded={b.refunded} />
+                    <BillStatusBadge status={b.status} refunded={b.refunded} needsReview={b.needsReview} />
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {when.format(b.invoiceDate)} · {counts[b.id] ?? 0} item{(counts[b.id] ?? 0) === 1 ? "" : "s"} · {b.paymentMode.toUpperCase()}

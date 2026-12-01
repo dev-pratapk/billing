@@ -134,3 +134,14 @@ export async function cancelBill(invoiceId: string): Promise<ActionResult> {
     return { ok: false, error: dbErrorMessage(err) };
   }
 }
+
+/** Owner: the offline bill's difference was checked (ADR 0007). Clears the CHECK flag; the note stays. */
+export async function markBillChecked(invoiceId: string): Promise<ActionResult> {
+  const user = await requireUserOrThrow();
+  if (user.role !== "owner") return { ok: false, error: "Only the owner can mark a bill as checked." };
+  if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
+  await getDb().update(schema.invoices).set({ needsReview: false }).where(eq(schema.invoices.id, invoiceId));
+  revalidatePath(`/bills/${invoiceId}`);
+  revalidatePath("/bills");
+  return { ok: true };
+}

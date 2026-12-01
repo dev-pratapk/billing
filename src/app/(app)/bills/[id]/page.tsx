@@ -10,7 +10,9 @@ import { getBillReturnState } from "@/lib/returns/queries";
 import { canCancelBill, canRefund } from "@/lib/roles";
 import { requireUser } from "@/lib/session";
 import { formatPaise as rupees } from "@/lib/billing/money";
-import { BillActions } from "../_components/bill-actions";
+import { BillActions } from "../_components/bill-actions-lazy";
+import { ReviewNote } from "../_components/review-note";
+import { getBillReview } from "@/lib/billing/history";
 import { ReturnForm } from "../_components/return-form";
 
 export const metadata: Metadata = { title: "Bill" };
@@ -23,7 +25,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [me, doc] = await Promise.all([requireUser(), getBillDocument(id)]);
   if (!doc) notFound();
-  const returns = await getBillReturnState(id);
+  const [returns, review] = await Promise.all([getBillReturnState(id), getBillReview(id)]);
   const refundedPaise = returns?.history.reduce((sum, r) => sum + r.refundPaise, 0) ?? 0;
   const grandPaise = Math.round(Number(doc.grandTotal) * 100);
 
@@ -37,6 +39,10 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
         {doc.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
         {doc.status === "paid" && refundedPaise > 0 && <Badge variant="secondary">RETURNED</Badge>}
       </div>
+
+      {review && (
+        <ReviewNote invoiceId={id} note={review.note} needsReview={review.needsReview} offline={review.offline} canMark={me.role === "owner"} />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="rounded-xl border bg-card p-4">

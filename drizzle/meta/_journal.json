@@ -71,6 +71,27 @@
       "when": 1796122987734,
       "tag": "0009_staff_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796124817395,
+      "tag": "0010_offline_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796124864585,
+      "tag": "0011_offline_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796125315655,
+      "tag": "0012_create_invoice_client_id",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,12 @@ import { useRouter } from "next/navigation";
 import { refundFor } from "@/lib/returns/calc";
 import { lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
 import { saveExchange } from "../_actions/exchange";
+import { useOffline } from "@/components/offline-status";
+import { markOffline, runOnce, snapshotTooOld } from "@/lib/offline/engine";
+import { localLookup, localScan, localSearch } from "@/lib/offline/local-source";
+import { OfflineBillDoneLazy } from "@/components/offline-bill-done-lazy";
+import * as offlineStore from "@/lib/offline/store";
+import type { OfflineBill } from "@/lib/offline/types";
 import type { SavedBill } from "./bill-done";
 
 type CartLine = {
@@ -28,6 +34,8 @@ type CartLine = {
   rate: string; // rupees as typed
   discountType: "amount" | "percent";
   discountValue: string; // as typed
+  /** Selling price when the item was added (rupees), for the offline price check. */
+  listPrice: string | null;
 };
 
 type PaymentMode = "cash" | "upi" | "card";
@@ -71,8 +79,28 @@ function toCalcLine(l: CartLine): LineInput {
 
 const inr = (paise: number) => formatPaise(paise);
 
-export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
+export function BillScreen({ exchange, localOnly = false }: { exchange?: ExchangeSource; localOnly?: boolean } = {}) {
   const router = useRouter();
+  const off = useOffline();
+  // One id per bill: a retried save (online, or later from the laptop) never makes a second bill
+  const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const [savedOffline, setSavedOffline] = useState<OfflineBill | null>(null);
+
+  // Bill on the laptop when it is set up and the server can't be reached (never for an exchange)
+  const local = !exchange && (localOnly || (off.configured && (off.online === false || (typeof navigator !== "undefined" && !navigator.onLine))));
+  /** Server call, or the laptop copy when offline. A failed server call on a set-up laptop falls back to the copy. */
+  async function read<T>(server: () => Promise<T>, laptop: () => Promise<T>): Promise<T> {
+    if (local) return laptop();
+    try {
+      return await server();
+    } catch (err) {
+      if (off.configured && !exchange) {
+        markOffline();
+        return laptop();
+      }
+      throw err;
+    }
+  }
   const [retQty, setRetQty] = useState<Record<string, number>>({});
   const [retNote, setRetNote] = useState("");
   // Credit for the items coming back: their paid share on the original bill
@@ -134,7 +162,8 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
       setLookup(null);
       return;
     }
-    lookupCustomer(p).then((res) => {
+    read(() => lookupCustomer(p), () => localLookup(p)).catch(() => null).then((res) => {
+      if (!res) return;
       if (!res.ok || latestPhone.current !== p) return;
       setLookup(res.customer);
       const found = res.customer?.found ? res.customer : null;
@@ -149,10 +178,14 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
         setResults([]);
         return;
       }
-      searchItems(search).then((r) => r.ok && setResults(r.items));
+      read(() => searchItems(search), () => localSearch(search))
+        .then((r) => r.ok && setResults(r.items))
+        .catch(() => setError("Could not search. Check the internet."));
     }, 250);
     return () => clearTimeout(t);
-  }, [search]);
+    // read() only changes with `local` and off.configured, which are listed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, local, off.configured]);
 
   // Keyboard shortcuts (desktop): F2 scan, F4 customer, F8 save, Esc clear
   useEffect(() => {
@@ -203,6 +236,7 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
           rate: v.sellingPrice,
           discountType: "amount",
           discountValue: "",
+          listPrice: v.sellingPrice,
         },
       ];
     });
@@ -215,7 +249,7 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
     setCameraOpen(false);
     setScan(code);
     startScan(async () => {
-      const res = await scanCode(code);
+      const res = await read(() => scanCode(code), () => localScan(code)).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "Could not look up the code." }));
       if (!res.ok) return setError(res.error);
       if (res.item) addVariant(res.item);
       else setScanMiss(code);
@@ -228,7 +262,7 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
     if (!code) return;
     setScan("");
     startScan(async () => {
-      const res = await scanCode(code);
+      const res = await read(() => scanCode(code), () => localScan(code)).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "Could not look up the code." }));
       if (!res.ok) return setError(res.error);
       if (res.item) addVariant(res.item);
       else setScanMiss(code);
@@ -258,6 +292,7 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
         rate: "",
         discountType: "amount",
         discountValue: "",
+        listPrice: null,
       },
     ]);
   }
@@ -277,6 +312,8 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
     setPayment("cash");
     setError(null);
     setSaved(null);
+    setSavedOffline(null);
+    setClientId(crypto.randomUUID());
     scanRef.current?.focus();
   }
 
@@ -307,6 +344,7 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
     });
 
     const billInput = {
+      clientId,
       items,
       customerPhone: phoneDigits,
       customerName: walkIn || exchange ? "" : customerName.trim(),
@@ -322,10 +360,71 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
       },
     };
 
+    if (local) {
+      startSave(async () => {
+        try {
+          const snap = await offlineStore.getSnapshot();
+          if (!snap || snapshotTooOld(snap.takenAt)) {
+            return setError("The laptop copy of products is more than a day old. Connect to the internet to bill.");
+          }
+          const phoneSaved = phoneDigits ? normalisePhone(phoneDigits) : null;
+          const device = await offlineStore.getDevice();
+          if (!device) return setError("This laptop is not set up for offline billing.");
+          const bill = await offlineStore.saveOfflineBill((seq, invoiceNo) => ({
+            clientId,
+            deviceId: device.id,
+            seq,
+            invoiceNo,
+            createdAt: new Date().toISOString(),
+            userId: snap.user.id,
+            customer: phoneSaved ? { phone: phoneSaved, name: customerName.trim() || null } : null,
+            items: cart.map((l, i) => {
+              const c = calc.lines[i];
+              return {
+                variantId: l.variantId,
+                itemName: l.itemName,
+                mrp: c.mrp,
+                qty: c.qty,
+                rate: c.rate,
+                discountType: c.discountType,
+                discountValue: c.discountValue,
+                snapshotPrice: l.variantId && l.listPrice ? parseRupeesToPaise(l.listPrice) : null,
+                discountAmount: c.discountAmount,
+                lineTotal: c.lineTotal,
+              };
+            }),
+            billDiscountType: bdv === "" || bdv === "0" ? null : billDiscountType,
+            billDiscountValue:
+              bdv === "" || bdv === "0" ? 0 : ((billDiscountType === "percent" ? parsePercentToBasis(bdv) : parseRupeesToPaise(bdv)) ?? 0),
+            paymentMode: payment,
+            subtotal: calc.subtotal,
+            billDiscountAmount: calc.billDiscountAmount,
+            roundOff: calc.roundOff,
+            grandTotal: calc.grandTotal,
+          }));
+          setSavedOffline(bill);
+          void runOnce();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not save the bill on this laptop.");
+        }
+      });
+      return;
+    }
+
     startSave(async () => {
-      const res = exchange
-        ? await saveExchange({ invoiceId: exchange.invoiceId, quantities: retQty, note: retNote, bill: billInput })
-        : await saveBill(billInput);
+      let res;
+      try {
+        res = exchange
+          ? await saveExchange({ invoiceId: exchange.invoiceId, quantities: retQty, note: retNote, bill: billInput })
+          : await saveBill(billInput);
+      } catch {
+        // No answer from the server. The bill keeps its id, so saving again can never make two bills.
+        if (off.configured && !exchange) {
+          markOffline();
+          return setError("Could not reach the server. Tap Save again to keep this bill on the laptop.");
+        }
+        return setError("Could not reach the server. Check the internet and tap Save again.");
+      }
       if (!res.ok) return setError(res.error);
       if (exchange && "difference" in res) {
         const d = Math.round(Number(res.difference) * 100);
@@ -341,6 +440,9 @@ export function BillScreen({ exchange }: { exchange?: ExchangeSource } = {}) {
     });
   }
 
+  if (savedOffline) {
+    return <OfflineBillDoneLazy bill={savedOffline} onNewBill={clearAll} />;
+  }
   if (saved) {
     return <BillDone saved={saved} onNewBill={exchange ? () => router.push("/") : clearAll} />;
   }

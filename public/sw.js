@@ -1,7 +1,9 @@
 /* VGR Billing service worker.
- * Kept deliberately small: billing needs live data, so pages and API calls always go to
- * the network. Only immutable build assets are cached, plus an offline notice page. */
-const VERSION = "v1";
+ * Pages and API calls always go to the network. Cached: immutable build assets, the offline notice
+ * page and, on a laptop set up for offline billing, the offline bill page /offline-bill and its files
+ * (ADR 0007). A page that can't load with no internet opens /offline-bill if it is cached. */
+const VERSION = "v2";
+const OFFLINE_BILL_URL = "/offline-bill";
 const STATIC_CACHE = `vgr-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 
@@ -45,8 +47,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Page navigations: network, with an offline notice if there is no connection.
+  // Page navigations: network. With no connection: the offline bill page if this laptop kept it,
+  // otherwise the offline notice.
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
+    event.respondWith(
+      fetch(request).catch(async () => (await caches.match(OFFLINE_BILL_URL)) || (await caches.match(OFFLINE_URL))),
+    );
   }
+});
+
+/** Keep /offline-bill and every file it loads, so it opens with no internet. Asked for by the app. */
+async function cacheOfflineBill() {
+  const cache = await caches.open(STATIC_CACHE);
+  const res = await fetch(OFFLINE_BILL_URL, { cache: "no-store" });
+  if (!res.ok) return;
+  const html = await res.clone().text();
+  await cache.put(OFFLINE_BILL_URL, res);
+  const assets = new Set(html.match(/\/_next\/static\/[^"'\s)]+/g) || []);
+  await Promise.all(
+    [...assets].map((url) =>
+      cache.match(url).then((hit) => hit || fetch(url).then((r) => (r.ok ? cache.put(url, r) : undefined)).catch(() => undefined)),
+    ),
+  );
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data === "cache-offline-bill") event.waitUntil(cacheOfflineBill().catch(() => undefined));
 });

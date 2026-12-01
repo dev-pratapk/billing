@@ -19,6 +19,8 @@ const itemInput = z.object({
 });
 
 export const saveBillInput = z.object({
+  /** One id per bill from the screen, so a retried save never makes a second bill (ADR 0007). */
+  clientId: z.uuid().optional(),
   items: z.array(itemInput).min(1, "Add at least one item"),
   customerPhone: z.string().trim(),
   customerName: z.string().trim().max(80),
@@ -104,6 +106,7 @@ export function buildInvoicePayload(
   });
 
   const payload: InvoicePayload = {
+    client_id: b.clientId ?? null,
     customer: phone ? { phone, name: b.customerName || null } : null,
     subtotal: paiseToDbString(calc.subtotal),
     bill_discount_type: b.billDiscountType,

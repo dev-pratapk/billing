@@ -60,6 +60,8 @@ with a barcode scanner and on Android phones. Spec: @PLAN.md. Decisions and thei
 - Owner-only work checks the role on the server: `requireOwner()` / `requireOwnerOrThrow()` (ADR 0013).
 - `.env.local` and `.dev.vars` hold secrets: don't read or print them. Use `.env.example`.
 - Local DB here may be plain Postgres on localhost (`pg` driver path in `getDb()`); production is Neon.
-- Worker bundle was 1.88 MB gzip at Phase 0 (free-plan limit 3 MB). Check with
+- Worker bundle: 1.88 MB gzip at Phase 0, 2.51 MB at Phase 7 (free-plan limit 3 MB). Browser-only
+  libraries (jspdf, recharts) must load through `next/dynamic` with `ssr: false` and a literal
+  `import()`, or they land in the Worker. Check with
   `pnpm exec opennextjs-cloudflare build && pnpm exec wrangler deploy --dry-run --outdir /tmp/cf`
   when adding big dependencies, and note the size in the progress entry.

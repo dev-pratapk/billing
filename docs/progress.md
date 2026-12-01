@@ -5,6 +5,27 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Offline billing on the counter laptop (Phase 7, ADR 0007)
+
+- DB (migrations 0010–0012): offline_devices, bill_number_blocks, void_bill_numbers; invoices.client_id,
+  offline_device_id, needs_review, review_note. SQL reserve_bill_numbers, sync_offline_invoice
+  (idempotent, never refuses for money), retire_offline_device (voids unused numbers); create_invoice
+  accepts client_id.
+- API: /api/offline/device (owner on/off), /numbers, /snapshot, /sync.
+- Browser: IndexedDB store (number + bill saved together), sync engine (oldest first, backoff, removes
+  only after the server confirms), status bar, laptop data source for New Bill, offline success screen
+  with local PDF, /offline-bill page, service worker keeps /offline-bill and opens it with no internet.
+- Settings → Offline billing; Bills: CHECK badge + filter + Mark checked, Day end (owner, refuses while
+  bills wait), Void numbers.
+- Tests: unit (numbers, review); Postgres (reserve, sync, duplicate, wrong/used/other-device number,
+  retire, late sync of a voided number); e2e/offline.spec.ts (offline bills, PDF, sync with same numbers,
+  price change → CHECK, stock negative, duplicate retry, day end blocked, offline page, numbers run out,
+  day-old copy, turn off → void numbers).
+- Production check on the Workers preview: reload with no internet opens /offline-bill, bill saves, syncs.
+- Worker size: was 3.07 MB gzip (over budget, jspdf and recharts in server code). Bill actions, the
+  customer WhatsApp button, the offline success screen and dashboard charts now load browser-only:
+  2.51 MB gzip.
+
 ## 2026-12-01 · Separate test database (ADR 0014)
 
 - scripts/e2e-db.sh recreates the `_e2e` test database (refuses other names), migrates, seeds the owner.
