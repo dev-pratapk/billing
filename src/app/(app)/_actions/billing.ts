@@ -17,6 +17,7 @@ import { totalsMatch } from "@/lib/billing/verify-totals";
 import { getBillDocument } from "@/lib/billing/document";
 import type { BillDocument } from "@/lib/bill-pdf/types";
 import { requireUserOrThrow } from "@/lib/session";
+import { getLogoDataUrl } from "@/lib/shop/logo";
 import { revalidatePath } from "next/cache";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -200,9 +201,9 @@ export async function searchItems(q: string): Promise<ActionResult<{ items: Sell
 export async function prepareBill(invoiceId: string): Promise<ActionResult<{ doc: BillDocument }>> {
   await requireUserOrThrow();
   if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
-  const doc = await getBillDocument(invoiceId);
+  const [doc, logo] = await Promise.all([getBillDocument(invoiceId), getLogoDataUrl()]);
   if (!doc) return { ok: false, error: "Bill not found." };
-  return { ok: true, doc };
+  return { ok: true, doc: { ...doc, logo } };
 }
 
 /** Records the WhatsApp send time on the bill (PLAN.md section 4: whatsapp_sent_at). */

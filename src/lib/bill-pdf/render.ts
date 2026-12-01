@@ -34,6 +34,21 @@ export function money(value: string | number): string {
   return `${neg ? "-" : ""}Rs. ${indianGroup(whole)}.${frac}`;
 }
 
+/** Draws the logo inside a box, keeping its shape. Returns the drawn width and height (0 when none). */
+function drawLogo(pdf: jsPDF, dataUrl: string | null | undefined, x: number, y: number, maxW: number, maxH: number, align: "left" | "center" = "left") {
+  if (!dataUrl) return { w: 0, h: 0 };
+  try {
+    const props = pdf.getImageProperties(dataUrl);
+    const scale = Math.min(maxW / props.width, maxH / props.height);
+    const w = props.width * scale;
+    const h = props.height * scale;
+    pdf.addImage(dataUrl, props.fileType, align === "center" ? x - w / 2 : x, y, w, h);
+    return { w, h };
+  } catch {
+    return { w: 0, h: 0 }; // a broken image never stops the bill
+  }
+}
+
 function layoutA4(doc: BillDocument): jsPDF {
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = 210;
@@ -41,23 +56,28 @@ function layoutA4(doc: BillDocument): jsPDF {
   const right = pageW - 15;
   let y = 18;
 
+  // Logo to the left of the shop name (up to 40 × 20 mm)
+  const logo = drawLogo(pdf, doc.logo, left, 10, 40, 20);
+  const textLeft = logo.w ? left + logo.w + 5 : left;
+
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(20);
   pdf.setTextColor(122, 31, 61);
-  pdf.text(doc.shop.name, left, y);
+  pdf.text(doc.shop.name, textLeft, y);
   pdf.setTextColor(0);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(9);
   y += 6;
   if (doc.shop.address) {
-    pdf.text(doc.shop.address, left, y);
+    pdf.text(doc.shop.address, textLeft, y);
     y += 5;
   }
   const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).join(", ");
   if (phones) {
-    pdf.text(`Phone: ${phones}`, left, y);
+    pdf.text(`Phone: ${phones}`, textLeft, y);
     y += 5;
   }
+  y = Math.max(y, logo.h ? 10 + logo.h + 2 : 0);
 
   pdf.setFontSize(11);
   pdf.setFont("helvetica", "bold");
@@ -135,11 +155,16 @@ function layoutA4(doc: BillDocument): jsPDF {
 
 function layoutThermal(doc: BillDocument): jsPDF {
   // Height depends on the number of lines: header + items + totals + footer.
-  const height = 95 + doc.items.length * 9 + (doc.shop.address ? 8 : 0);
+  const LOGO_H = 14;
+  const height = 95 + doc.items.length * 9 + (doc.shop.address ? 8 : 0) + (doc.logo ? LOGO_H + 2 : 0);
   const pdf = new jsPDF({ unit: "mm", format: [80, height] });
   const left = 4;
   const right = 76;
   let y = 8;
+
+  // Logo centred at the top (up to 50 × 14 mm)
+  const logo = drawLogo(pdf, doc.logo, 40, 3, 50, LOGO_H, "center");
+  if (logo.h) y = 3 + logo.h + 5;
 
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(12);

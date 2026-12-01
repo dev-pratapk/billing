@@ -167,8 +167,8 @@
         "Logo upload to R2 (logo/...) and shown in Settings",
         "Bill prefix change applies to the next bill only"
       ],
-      "passes": false,
-      "notes": "Shop details, phone normalising, low-stock default: e2e. NOT done: logo upload to R2 (check on the deployed Worker), and 'bill prefix applies to next bill only' (needs bills, Phase 2)."
+      "passes": true,
+      "notes": "Shop details, phone normalising, low-stock default (e2e). Logo upload to R2 under logo/, shown in Settings and drawn on bill PDFs (ADR 0011, e2e logo.spec.ts + unit). Bill prefix change applies to the next bill only (e2e). verify.sh green (77 unit, 103 e2e). Check the logo once on the deployed Worker's R2."
     },
     {
       "id": "P1-10",

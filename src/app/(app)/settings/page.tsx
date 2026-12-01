@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CategoryManager } from "./_components/category-manager";
 import { ShopForm } from "./_components/shop-form";
 import { ReturnForm } from "./_components/return-form";
+import { LogoForm } from "./_components/logo-form";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -18,6 +19,11 @@ export default async function SettingsPage() {
       <section className="mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Shop details</h2>
         <ShopForm shop={shop} />
+      </section>
+
+      <section className="mb-10 space-y-3">
+        <h2 className="text-lg font-semibold">Logo</h2>
+        <LogoForm logoKey={shop.logoKey} />
       </section>
 
       <section className="mb-10 space-y-3">

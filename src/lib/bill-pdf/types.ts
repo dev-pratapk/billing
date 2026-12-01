@@ -29,4 +29,6 @@ export type BillDocument = {
   shareToken: string | null;
   pdfKey: string | null;
   whatsappTemplate: string;
+  /** Shop logo as a data URL (PNG/JPEG), added by prepareBill for the PDF. Absent = no logo. */
+  logo?: string | null;
 };

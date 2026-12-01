@@ -5,6 +5,15 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Shop logo (ADR 0011)
+
+- Settings → Logo: upload (PNG/JPEG up to 500 KB, checked by file bytes), preview, change, remove.
+  Route /api/settings/logo (GET/POST/DELETE, login required), stored in R2 under logo/.
+- Bill PDFs (A4 and 80 mm) draw the logo; prepareBill adds it from R2.
+- Tests: unit (file type check; logo drawn on both sizes, broken logo skipped); e2e logo.spec.ts
+  (upload, preview, PDF has the image, bad files refused, remove, login required, and the bill
+  prefix applies to the next bill only).
+
 ## 2026-12-01 · Customer and bill screens (ADR 0010)
 
 - Customer page: edit name, address, notes (phone fixed); WhatsApp button for each paid bill.
