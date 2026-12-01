@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireOwner } from "@/lib/session";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ range?: string; from?: string; to?: string }>;
 }) {
+  await requireOwner();
   const sp = await searchParams;
   const today = istToday();
   const { period, label } = resolvePeriod(sp.range ?? "today", sp.from, sp.to);

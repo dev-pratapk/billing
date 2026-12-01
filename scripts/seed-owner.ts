@@ -37,10 +37,12 @@ async function main() {
     if (!userId) {
       userId = randomUUID();
       await client.query(
-        'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)',
+        'INSERT INTO "user" (id, name, email, email_verified, role, active) VALUES ($1, $2, $3, true, \'owner\', true)',
         [userId, name, email.toLowerCase()],
       );
     }
+    // The seeded login is always the owner and is switched on (ADR 0013)
+    await client.query(`UPDATE "user" SET role = 'owner', active = true WHERE id = $1`, [userId]);
     const updated = await client.query(
       "UPDATE account SET password = $1, updated_at = now() WHERE user_id = $2 AND provider_id = 'credential'",
       [hash, userId],

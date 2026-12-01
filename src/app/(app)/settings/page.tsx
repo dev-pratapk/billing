@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { listCategories } from "@/lib/products/queries";
 import { getShopSettings } from "@/lib/shop/settings";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { requireOwner } from "@/lib/session";
 import { CategoryManager } from "./_components/category-manager";
 import { ShopForm } from "./_components/shop-form";
 import { ReturnForm } from "./_components/return-form";
@@ -11,6 +13,7 @@ import { LogoForm } from "./_components/logo-form";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
+  await requireOwner();
   const [categories, shop] = await Promise.all([listCategories(), getShopSettings()]);
   return (
     <>
@@ -19,6 +22,14 @@ export default async function SettingsPage() {
       <section className="mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Shop details</h2>
         <ShopForm shop={shop} />
+      </section>
+
+      <section className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+        <div>
+          <h2 className="text-lg font-semibold">Staff logins</h2>
+          <p className="text-sm text-muted-foreground">Add a login for each person, reset a password, or turn a login off.</p>
+        </div>
+        <Link href="/settings/staff" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Manage staff logins</Link>
       </section>
 
       <section className="mb-10 space-y-3">

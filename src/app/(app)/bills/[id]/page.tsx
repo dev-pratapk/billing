@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { getBillDocument } from "@/lib/billing/document";
 import { formatPaise } from "@/lib/billing/money";
 import { getBillReturnState } from "@/lib/returns/queries";
+import { canCancelBill, canRefund } from "@/lib/roles";
+import { requireUser } from "@/lib/session";
 import { formatPaise as rupees } from "@/lib/billing/money";
 import { BillActions } from "../_components/bill-actions";
 import { ReturnForm } from "../_components/return-form";
@@ -19,7 +21,7 @@ const paise = (v: string) => formatPaise(Math.round(Number(v) * 100));
 export default async function BillDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const doc = await getBillDocument(id);
+  const [me, doc] = await Promise.all([requireUser(), getBillDocument(id)]);
   if (!doc) notFound();
   const returns = await getBillReturnState(id);
   const refundedPaise = returns?.history.reduce((sum, r) => sum + r.refundPaise, 0) ?? 0;
@@ -110,6 +112,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             hasPdf={Boolean(doc.pdfKey)}
             shareToken={doc.shareToken}
             hasReturns={(returns?.history.length ?? 0) > 0}
+            canCancel={canCancelBill(me.role)}
           />
         </aside>
       </div>
@@ -145,7 +148,9 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             </ul>
           )}
 
-          {returns.status === "paid" && returns.inWindow ? (
+          {returns.status === "paid" && returns.inWindow && !canRefund(me.role, returns.refundPermission) ? (
+            <p className="border-t pt-4 text-base text-muted-foreground">Only the owner can record returns and exchanges. Ask the owner.</p>
+          ) : returns.status === "paid" && returns.inWindow ? (
             <div className="border-t pt-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-medium">Record a return</h3>

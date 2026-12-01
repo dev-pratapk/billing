@@ -9,6 +9,7 @@ import { paiseToDbString } from "@/lib/billing/money";
 import { buildReturnItems } from "@/lib/returns/build";
 import { getBillReturnState } from "@/lib/returns/queries";
 import { requireUserOrThrow } from "@/lib/session";
+import { canRefund } from "@/lib/roles";
 
 const exchangeInput = z.object({
   invoiceId: z.uuid({ message: "Bill not found." }),
@@ -44,6 +45,7 @@ export async function saveExchange(input: unknown): Promise<ExchangeResult> {
 
   const state = await getBillReturnState(invoiceId);
   if (!state) return { ok: false, error: "Bill not found." };
+  if (!canRefund(user.role, state.refundPermission)) return { ok: false, error: "Only the owner can do exchanges. Ask the owner." };
   const ret = buildReturnItems(state, quantities);
   if (!ret.ok) return ret;
 

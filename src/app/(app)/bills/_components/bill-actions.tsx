@@ -37,6 +37,8 @@ type Props = {
   shareToken: string | null;
   /** A bill with returns cannot be cancelled (ADR 0008). */
   hasReturns?: boolean;
+  /** Only the owner cancels bills (ADR 0013). */
+  canCancel?: boolean;
 };
 
 export function BillActions(p: Props) {
@@ -102,7 +104,7 @@ export function BillActions(p: Props) {
           Bill link: <a href={`/b/${p.shareToken}`} target="_blank" rel="noreferrer" className="underline">/b/{p.shareToken}</a>
         </p>
       )}
-      {paid && !p.hasReturns && (
+      {paid && !p.hasReturns && p.canCancel !== false && (
         <div className="border-t pt-4">
           <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
             <DialogTrigger render={<Button variant="destructive" className="h-12 w-full text-base sm:w-auto" disabled={busy} />}>

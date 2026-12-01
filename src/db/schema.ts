@@ -15,15 +15,23 @@ import {
 /* Better Auth tables (names and columns follow Better Auth defaults)  */
 /* ------------------------------------------------------------------ */
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** "owner" or "staff" (ADR 0013). New logins are staff; the seed script makes the owner. */
+    role: text("role").notNull().default("staff"),
+    /** A login that is turned off cannot sign in. */
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [check("user_role", sql`${t.role} in ('owner','staff')`)],
+);
 
 export const session = pgTable(
   "session",

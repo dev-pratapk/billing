@@ -428,7 +428,7 @@
         "The return window setting is enforced when a return is recorded"
       ],
       "passes": true,
-      "notes": "Settings > Returns and refunds saves the window (7/15/30/no limit) and who may refund (owner/anyone). Window enforced in the action and in create_return (e2e). verify.sh green. Enforcing 'owner only' needs staff roles (P6-04)."
+      "notes": "Settings > Returns and refunds saves the window (7/15/30/no limit) and who may refund (owner/anyone). Window enforced in the action and in create_return (e2e). 'Only the owner' is enforced for returns and exchanges since staff roles (ADR 0013, e2e/staff.spec.ts)."
     },
     {
       "id": "P6-03",
@@ -440,8 +440,8 @@
         "The difference is paid or refunded, and stock moves both ways",
         "The original bill and the exchange bill are linked"
       ],
-      "passes": false,
-      "notes": "Built (ADR 0012): /bills/<id>/exchange, one step; the new items go on one new bill linked to the original; difference paid or given back; stock both ways; create_exchange in one transaction. Tested in Postgres and e2e/exchange.spec.ts. Waiting for a fully green verify.sh run to set passes."
+      "passes": true,
+      "notes": "Built (ADR 0012): /bills/<id>/exchange, one step; the new items go on one new bill linked to the original; difference paid or given back; stock both ways; create_exchange in one transaction. Tested in Postgres and e2e/exchange.spec.ts. verify.sh green (81 unit, 109 e2e)."
     },
     {
       "id": "P6-04",
@@ -453,8 +453,8 @@
         "Refund permission setting is enforced for staff accounts",
         "Staff actions are attributed to the user who did them"
       ],
-      "passes": false,
-      "notes": "Not started. Needed before the refund permission setting (P6-02) means anything."
+      "passes": true,
+      "notes": "Built (ADR 0013): role + active on users; Settings > Staff logins (add, new password, turn off/on); turned-off logins refused at sign-in; My account password change; owner-only Settings, Dashboard, exports, logo, cancel; refunds follow the setting. e2e/staff.spec.ts + unit roles.test.ts. verify.sh green (81 unit, 109 e2e)."
     }
   ]
 }

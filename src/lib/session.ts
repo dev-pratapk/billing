@@ -2,14 +2,17 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "./auth";
+import { isRole, type Role } from "./roles";
 
-export type CurrentUser = { id: string; name: string; email: string };
+export type CurrentUser = { id: string; name: string; email: string; role: Role };
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
-  const { id, name, email } = session.user;
-  return { id, name, email };
+  const u = session.user as typeof session.user & { role?: unknown; active?: unknown };
+  // A login turned off after it signed in is treated as logged out (its sessions are also deleted).
+  if (u.active === false) return null;
+  return { id: u.id, name: u.name, email: u.email, role: isRole(u.role) ? u.role : "staff" };
 }
 
 /**
@@ -33,5 +36,25 @@ export class UnauthorizedError extends Error {
 export async function requireUserOrThrow(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) throw new UnauthorizedError();
+  return user;
+}
+
+/** Owner-only pages (ADR 0013): staff are sent to a short "only the owner" page. */
+export async function requireOwner(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (user.role !== "owner") redirect("/owner-only");
+  return user;
+}
+
+export class OwnerOnlyError extends Error {
+  constructor() {
+    super("Only the owner can do this.");
+  }
+}
+
+/** Owner-only Server Actions and Route Handlers. Throws UnauthorizedError or OwnerOnlyError. */
+export async function requireOwnerOrThrow(): Promise<CurrentUser> {
+  const user = await requireUserOrThrow();
+  if (user.role !== "owner") throw new OwnerOnlyError();
   return user;
 }

@@ -8,6 +8,7 @@ import { callSql, dbErrorMessage } from "@/db";
 import { buildReturnItems } from "@/lib/returns/build";
 import { getBillReturnState } from "@/lib/returns/queries";
 import { requireUserOrThrow } from "@/lib/session";
+import { canRefund } from "@/lib/roles";
 
 const returnInput = z.object({
   invoiceId: z.uuid({ message: "Bill not found." }),
@@ -32,8 +33,7 @@ export async function recordReturn(input: unknown): Promise<ReturnResult> {
 
   const state = await getBillReturnState(invoiceId);
   if (!state) return { ok: false, error: "Bill not found." };
-  // Refund permission: there are no staff accounts yet, so every login is the owner. Staff roles
-  // (Phase 6) will be checked here when refundPermission is "owner".
+  if (!canRefund(user.role, state.refundPermission)) return { ok: false, error: "Only the owner can give refunds. Ask the owner." };
   const built = buildReturnItems(state, quantities);
   if (!built.ok) return built;
   const items = built.items;

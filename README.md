@@ -85,6 +85,7 @@ Run `pnpm preview` before every deploy: some bugs only show up in the Workers ru
 
 - Database access only on the server. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
 - Every Server Action and Route Handler starts with `requireUserOrThrow()` (pages use `requireUser()`).
+  Owner-only ones use `requireOwnerOrThrow()` / `requireOwner()` (ADR 0013: owner and staff logins).
   The only public route will be the bill share link `/b/[token]` (Phase 3).
 - Never `export const runtime = "edge"`. OpenNext on Cloudflare needs the Node.js runtime.
 - Multi-step writes go in SQL functions (like `create_invoice`), because Neon's HTTP driver has no

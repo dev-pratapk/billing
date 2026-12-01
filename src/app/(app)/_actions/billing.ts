@@ -15,6 +15,7 @@ import {
 import { getBillDocument } from "@/lib/billing/document";
 import type { BillDocument } from "@/lib/bill-pdf/types";
 import { requireUserOrThrow } from "@/lib/session";
+import { canCancelBill } from "@/lib/roles";
 import { getLogoDataUrl } from "@/lib/shop/logo";
 import { revalidatePath } from "next/cache";
 
@@ -120,6 +121,7 @@ export async function markWhatsAppSent(invoiceId: string): Promise<ActionResult>
 /** Cancels a bill: marks it cancelled, puts stock back and logs it. The bill is kept, never deleted. */
 export async function cancelBill(invoiceId: string): Promise<ActionResult> {
   const user = await requireUserOrThrow();
+  if (!canCancelBill(user.role)) return { ok: false, error: "Only the owner can cancel a bill." };
   if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
   try {
     await callSql(sql`select cancel_invoice(${invoiceId}::uuid, ${user.id})`);

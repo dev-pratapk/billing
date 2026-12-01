@@ -18,5 +18,6 @@ supersedes the old one; don't edit history.
 | [0010](0010-customer-and-bill-screens.md) | Customer edit (not phone), WhatsApp per bill, returned badges, Returns page, cancel dialog | Accepted |
 | [0011](0011-shop-logo.md) | Shop logo in R2, PNG/JPEG checked by bytes, drawn on the bill PDF | Accepted |
 | [0012](0012-exchange.md) | Exchange = a return (credit) and a new bill in one transaction; only the difference moves | Accepted |
+| [0013](0013-staff-roles.md) | Owner and staff logins: owner-only pages and actions, turned-off logins can't sign in | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

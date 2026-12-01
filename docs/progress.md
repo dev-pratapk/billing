@@ -5,6 +5,17 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Staff logins and roles (P6-04, ADR 0013)
+
+- user.role (owner/staff) and user.active (migration 0009; existing logins became owners).
+- Settings → Staff logins: add staff, set a new password, turn a login off/on (sessions end at once).
+  Turned-off logins are refused at sign-in. My account: change your own password.
+- Owner only: Settings and its actions, Dashboard, exports/backup, logo changes, cancelling bills.
+  Refunds and exchanges follow the Returns setting. Nav hides owner pages for staff; the server checks.
+- seed:owner always sets owner + active.
+- Tests: unit roles.test.ts; e2e/staff.spec.ts (add, limits, refund setting, own password, reset,
+  turn off/on, no self turn-off).
+
 ## 2026-12-01 · Exchange (P6-03, ADR 0012)
 
 - /bills/<id>/exchange: the New Bill screen in exchange mode. Pick items coming back (credit = paid

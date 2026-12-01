@@ -1,10 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
+import { isOwnerOnlyPath, type Role } from "@/lib/roles";
 import { navItems } from "./nav-items";
+
+/** Staff do not see owner-only pages (ADR 0013); the server refuses them anyway. */
+const itemsFor = (role: Role) => navItems.filter((i) => role === "owner" || !isOwnerOnlyPath(i.href));
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -20,7 +24,7 @@ function useLogout() {
 }
 
 /** Desktop / tablet: fixed sidebar. */
-export function Sidebar({ userName }: { userName: string }) {
+export function Sidebar({ userName, role }: { userName: string; role: Role }) {
   const pathname = usePathname();
   const logout = useLogout();
   return (
@@ -30,7 +34,7 @@ export function Sidebar({ userName }: { userName: string }) {
         <p className="text-sm text-muted-foreground">Billing & Stock</p>
       </div>
       <nav aria-label="Main" className="flex-1 p-3 space-y-1">
-        {navItems.map(({ href, label, icon: Icon }) => (
+        {itemsFor(role).map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -47,7 +51,17 @@ export function Sidebar({ userName }: { userName: string }) {
         ))}
       </nav>
       <div className="border-t p-3">
-        <p className="px-3 pb-2 text-sm text-muted-foreground truncate">{userName}</p>
+        <p className="px-3 pb-2 text-sm text-muted-foreground truncate">{userName} · {role === "owner" ? "Owner" : "Staff"}</p>
+        <Link
+          href="/account"
+          className={cn(
+            "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-base font-medium",
+            isActive(pathname, "/account") ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+          )}
+        >
+          <UserRound className="size-5" />
+          My account
+        </Link>
         <button
           onClick={logout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-base font-medium hover:bg-muted"
@@ -61,15 +75,20 @@ export function Sidebar({ userName }: { userName: string }) {
 }
 
 /** Phone: top bar with settings + bottom tab bar. */
-export function MobileTopBar() {
+export function MobileTopBar({ role }: { role: Role }) {
   const logout = useLogout();
   return (
     <header className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 backdrop-blur px-4 h-14 pt-[env(safe-area-inset-top)]">
       <p className="text-lg font-semibold text-primary">VGR Boutique</p>
       <div className="flex items-center gap-1">
-        <Link href="/settings" aria-label="Settings" className="p-3 rounded-lg hover:bg-muted">
-          <Settings className="size-5" />
+        <Link href="/account" aria-label="My account" className="p-3 rounded-lg hover:bg-muted">
+          <UserRound className="size-5" />
         </Link>
+        {role === "owner" && (
+          <Link href="/settings" aria-label="Settings" className="p-3 rounded-lg hover:bg-muted">
+            <Settings className="size-5" />
+          </Link>
+        )}
         <button onClick={logout} aria-label="Log out" className="p-3 rounded-lg hover:bg-muted">
           <LogOut className="size-5" />
         </button>
@@ -78,13 +97,13 @@ export function MobileTopBar() {
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ role }: { role: Role }) {
   const pathname = usePathname();
+  const items = itemsFor(role).filter((i) => i.mobile);
   return (
     <nav aria-label="Main" className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      <ul className="grid grid-cols-5">
-        {navItems
-          .filter((i) => i.mobile)
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items
           .map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (

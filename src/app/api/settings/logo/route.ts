@@ -31,7 +31,9 @@ export async function GET() {
  * Stored in R2 at logo/shop-<time>.<ext>; the old file is removed after the new one is saved.
  */
 export async function POST(request: Request) {
-  if (!(await getCurrentUser())) return Response.json({ ok: false, error: "Please log in again." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ ok: false, error: "Please log in again." }, { status: 401 });
+  if (user.role !== "owner") return Response.json({ ok: false, error: "Only the owner can change the logo." }, { status: 403 });
   const length = Number(request.headers.get("content-length") ?? "0");
   if (length > LOGO_MAX_BYTES) return Response.json({ ok: false, error: "The logo is too big. Use a file under 500 KB." }, { status: 413 });
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -52,7 +54,9 @@ export async function POST(request: Request) {
 
 /** Remove the logo. Bills made after this have no logo. */
 export async function DELETE() {
-  if (!(await getCurrentUser())) return Response.json({ ok: false, error: "Please log in again." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ ok: false, error: "Please log in again." }, { status: 401 });
+  if (user.role !== "owner") return Response.json({ ok: false, error: "Only the owner can change the logo." }, { status: 403 });
   const old = await currentKey();
   await getDb().update(schema.settings).set({ logoKey: null }).where(eq(schema.settings.id, 1));
   if (old) {

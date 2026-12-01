@@ -5,11 +5,18 @@ import { shopSettingsInput } from "@/lib/shop/settings";
 import { returnSettingsInput, returnWindowToDays } from "@/lib/returns/settings";
 import { revalidatePath } from "next/cache";
 import { getDb, dbErrorMessage, schema } from "@/db";
-import { requireUserOrThrow } from "@/lib/session";
+import { getCurrentUser, UnauthorizedError } from "@/lib/session";
 import { categoryName } from "@/lib/products/schema";
 import type { ActionResult } from "../products/actions";
 
 const db = () => getDb();
+
+/** Settings change the whole shop: owner only (ADR 0013). */
+async function ownerOnly(): Promise<ActionResult | null> {
+  const user = await getCurrentUser();
+  if (!user) throw new UnauthorizedError();
+  return user.role === "owner" ? null : { ok: false, error: "Only the owner can change settings." };
+}
 
 function refresh() {
   revalidatePath("/settings");
@@ -17,7 +24,8 @@ function refresh() {
 }
 
 export async function addCategory(name: string): Promise<ActionResult> {
-  await requireUserOrThrow();
+  const denied = await ownerOnly();
+  if (denied) return denied;
   const parsed = categoryName.safeParse(name);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {
@@ -30,7 +38,8 @@ export async function addCategory(name: string): Promise<ActionResult> {
 }
 
 export async function renameCategory(id: string, name: string): Promise<ActionResult> {
-  await requireUserOrThrow();
+  const denied = await ownerOnly();
+  if (denied) return denied;
   const parsed = categoryName.safeParse(name);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {
@@ -44,7 +53,8 @@ export async function renameCategory(id: string, name: string): Promise<ActionRe
 
 /** A category with products can't be deleted: staff move the products first. */
 export async function deleteCategory(id: string): Promise<ActionResult> {
-  await requireUserOrThrow();
+  const denied = await ownerOnly();
+  if (denied) return denied;
   const [{ n }] = await db()
     .select({ n: count() })
     .from(schema.products)
@@ -78,7 +88,8 @@ export async function saveShopSettings(input: {
   whatsappTemplate: string;
   lowStockDefault: string;
 }): Promise<ActionResult> {
-  await requireUserOrThrow();
+  const denied = await ownerOnly();
+  if (denied) return denied;
   const parsed = shopSettingsInput.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };
@@ -112,7 +123,8 @@ export async function saveReturnSettings(input: {
   returnWindow: string;
   refundPermission: string;
 }): Promise<ActionResult> {
-  await requireUserOrThrow();
+  const denied = await ownerOnly();
+  if (denied) return denied;
   const parsed = returnSettingsInput.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };

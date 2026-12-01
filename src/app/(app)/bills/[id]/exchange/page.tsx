@@ -5,6 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getBillDocument } from "@/lib/billing/document";
 import { getBillReturnState } from "@/lib/returns/queries";
+import { canRefund } from "@/lib/roles";
+import { requireUser } from "@/lib/session";
 import { BillScreen } from "../../../_components/bill-screen";
 
 export const metadata: Metadata = { title: "Exchange" };
@@ -13,7 +15,7 @@ export const metadata: Metadata = { title: "Exchange" };
 export default async function ExchangePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [doc, state] = await Promise.all([getBillDocument(id), getBillReturnState(id)]);
+  const [me, doc, state] = await Promise.all([requireUser(), getBillDocument(id), getBillReturnState(id)]);
   if (!doc || !state) notFound();
 
   const back = (
@@ -22,8 +24,9 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
     </Link>
   );
   const left = state.items.some((it) => it.qty - it.returnedQty > 0);
-  const blocked =
-    state.status !== "paid"
+  const blocked = !canRefund(me.role, state.refundPermission)
+    ? "Only the owner can do exchanges. Ask the owner."
+    : state.status !== "paid"
       ? "A cancelled bill cannot be exchanged."
       : !state.inWindow
         ? `The return window of ${state.windowDays} days for this bill has passed.`
