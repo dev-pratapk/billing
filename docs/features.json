@@ -399,6 +399,62 @@
       ],
       "passes": true,
       "notes": "e2e: bills CSV (filtered by IST dates), items CSV, stock CSV, full backup zip with one CSV per table (no login secrets), and all export routes return 401 when logged out. Excel reads the BOM; text cells starting with = + - @ are neutralised."
+    },
+    {
+      "id": "P6-01",
+      "phase": 6,
+      "category": "returns",
+      "description": "Record a return on a bill: money refund and stock back",
+      "steps": [
+        "Bill page shows a Returns section with a form to pick quantity per item",
+        "Refund is the paid share of the returned items, including bill discount and round-off",
+        "Refund method is cash, UPI or card; an optional reason is saved",
+        "Stock goes back for the returned quantity and a 'return' stock movement is written",
+        "Returning more than was sold, or refunding more than was paid, is refused",
+        "A return after the return window is refused; cancelled bills cannot be returned"
+      ],
+      "passes": false,
+      "notes": "Built and committed (e150898). Unit tests for the refund calc pass; e2e/returns.spec.ts passes (2/2). Not yet passing overall: the last full e2e run had 3 flaky failures (phase 5 dashboard top-10 check and P1-02 on mobile), so verify.sh is not green. Refund permission is saved but not enforced until staff roles exist."
+    },
+    {
+      "id": "P6-02",
+      "phase": 6,
+      "category": "returns",
+      "description": "Return window and refund permission are owner-changeable settings",
+      "steps": [
+        "Settings has a Returns and refunds section",
+        "Return window can be 7, 15, 30 days or no limit (default 15 days)",
+        "Who may give a refund can be owner or anyone (default owner)",
+        "The return window setting is enforced when a return is recorded"
+      ],
+      "passes": false,
+      "notes": "Settings form and save action built (committed in e150898). Window enforcement covered by e2e. The refund permission value is stored but not yet enforced: there are no staff accounts or roles. Waiting for verify.sh to be green."
+    },
+    {
+      "id": "P6-03",
+      "phase": 6,
+      "category": "returns",
+      "description": "Exchange: take back items and sell new ones on one bill",
+      "steps": [
+        "Exchange screen takes back items and adds new items in one bill",
+        "The difference is paid or refunded, and stock moves both ways",
+        "The original bill and the exchange bill are linked"
+      ],
+      "passes": false,
+      "notes": "Not started. Part of Phase 6 in PLAN.md; needs the returns from P6-01 first."
+    },
+    {
+      "id": "P6-04",
+      "phase": 6,
+      "category": "staff",
+      "description": "Staff roles: owner and staff accounts, with the refund permission enforced",
+      "steps": [
+        "Owner can create staff logins; staff cannot change settings",
+        "Refund permission setting is enforced for staff accounts",
+        "Staff actions are attributed to the user who did them"
+      ],
+      "passes": false,
+      "notes": "Not started. Needed before the refund permission setting (P6-02) means anything."
     }
   ]
 }
