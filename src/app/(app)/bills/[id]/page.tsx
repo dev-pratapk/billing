@@ -6,7 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
 import { getBillDocument } from "@/lib/billing/document";
 import { formatPaise } from "@/lib/billing/money";
+import { getBillReturnState } from "@/lib/returns/queries";
+import { formatPaise as rupees } from "@/lib/billing/money";
 import { BillActions } from "../_components/bill-actions";
+import { ReturnForm } from "../_components/return-form";
 
 export const metadata: Metadata = { title: "Bill" };
 
@@ -18,6 +21,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const doc = await getBillDocument(id);
   if (!doc) notFound();
+  const returns = await getBillReturnState(id);
 
   return (
     <>
@@ -84,6 +88,48 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
           />
         </aside>
       </div>
+
+      {returns && (
+        <section className="mt-6 space-y-4 rounded-xl border bg-card p-4">
+          <h2 className="text-lg font-semibold">Returns</h2>
+          {returns.history.length === 0 ? (
+            <p className="text-base text-muted-foreground">No items returned on this bill.</p>
+          ) : (
+            <ul className="space-y-3">
+              {returns.history.map((r) => (
+                <li key={r.id} className="rounded-lg border p-3 text-base">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="text-muted-foreground">{when.format(new Date(r.createdAt))}</span>
+                    <span className="tabular-nums">Refund {rupees(r.refundPaise)} · {r.refundMode.toUpperCase()}</span>
+                  </div>
+                  <ul className="mt-1 text-sm text-muted-foreground">
+                    {r.lines.map((l, i) => (
+                      <li key={i}>{l.qty} × {l.name} ({rupees(l.refundPaise)})</li>
+                    ))}
+                  </ul>
+                  {r.note && <p className="mt-1 text-sm">Reason: {r.note}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {returns.status === "paid" && returns.inWindow ? (
+            <div className="border-t pt-4">
+              <h3 className="mb-3 font-medium">Record a return</h3>
+              <ReturnForm
+                invoiceId={id}
+                items={returns.items}
+                grandTotalPaise={returns.grandTotalPaise}
+                subtotalPaise={returns.subtotalPaise}
+              />
+            </div>
+          ) : returns.status === "paid" ? (
+            <p className="text-base text-muted-foreground">
+              The return window of {returns.windowDays} days for this bill has passed.
+            </p>
+          ) : null}
+        </section>
+      )}
     </>
   );
 }

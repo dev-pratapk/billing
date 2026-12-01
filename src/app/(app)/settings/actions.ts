@@ -2,6 +2,7 @@
 
 import { count, eq } from "drizzle-orm";
 import { shopSettingsInput } from "@/lib/shop/settings";
+import { returnSettingsInput, returnWindowToDays } from "@/lib/returns/settings";
 import { revalidatePath } from "next/cache";
 import { getDb, dbErrorMessage, schema } from "@/db";
 import { requireUserOrThrow } from "@/lib/session";
@@ -100,6 +101,31 @@ export async function saveShopSettings(input: {
     revalidatePath("/settings");
     revalidatePath("/products");
     revalidatePath("/products/labels");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
+}
+
+/** Return window and who may record a refund. Both are owner-changeable settings. */
+export async function saveReturnSettings(input: {
+  returnWindow: string;
+  refundPermission: string;
+}): Promise<ActionResult> {
+  await requireUserOrThrow();
+  const parsed = returnSettingsInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  }
+  try {
+    await db()
+      .update(schema.settings)
+      .set({
+        returnWindowDays: returnWindowToDays(parsed.data.returnWindow),
+        refundPermission: parsed.data.refundPermission,
+      })
+      .where(eq(schema.settings.id, 1));
+    revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: dbErrorMessage(err) };

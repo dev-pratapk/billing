@@ -94,6 +94,10 @@ export const settings = pgTable(
     billFooter: text("bill_footer"),
     whatsappTemplate: text("whatsapp_template"),
     lowStockDefault: integer("low_stock_default").notNull().default(3),
+    /** Days after the bill that items can still be returned. Null = no limit. */
+    returnWindowDays: integer("return_window_days").default(15),
+    /** Who may record a refund: "owner" or "anyone" (staff roles come in Phase 6). */
+    refundPermission: text("refund_permission").notNull().default("owner"),
     gstEnabled: boolean("gst_enabled").notNull().default(false),
     gstin: text("gstin"),
   },
@@ -232,5 +236,46 @@ export const stockMovements = pgTable(
       sql`${t.type} in ('stock_in','sale','sale_cancel','return','damage','adjustment')`,
     ),
     index("stock_movements_variant_idx").on(t.variantId, t.createdAt),
+  ],
+);
+
+/** A return of some items from one bill. Never deleted. */
+export const returns = pgTable(
+  "returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    refundAmount: numeric("refund_amount", { precision: 10, scale: 2 }).notNull(),
+    refundMode: text("refund_mode").notNull(),
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    check("returns_refund_mode", sql`${t.refundMode} in ('cash','upi','card')`),
+    check("returns_refund_non_negative", sql`${t.refundAmount} >= 0`),
+    index("returns_invoice_idx").on(t.invoiceId),
+  ],
+);
+
+export const returnItems = pgTable(
+  "return_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    returnId: uuid("return_id")
+      .notNull()
+      .references(() => returns.id, { onDelete: "restrict" }),
+    invoiceItemId: uuid("invoice_item_id")
+      .notNull()
+      .references(() => invoiceItems.id, { onDelete: "restrict" }),
+    qty: integer("qty").notNull(),
+    refundAmount: numeric("refund_amount", { precision: 10, scale: 2 }).notNull(),
+  },
+  (t) => [
+    check("return_items_qty_positive", sql`${t.qty} > 0`),
+    index("return_items_return_idx").on(t.returnId),
+    index("return_items_invoice_item_idx").on(t.invoiceItemId),
   ],
 );
