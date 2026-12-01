@@ -1,6 +1,6 @@
 "use server";
 
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { callSql, dbErrorMessage, getDb, schema } from "@/db";
 import { calcBill, type DiscountType, type LineInput } from "@/lib/billing/calc";
@@ -14,6 +14,8 @@ import {
 } from "@/lib/billing/queries";
 import { normalisePhone } from "@/lib/phone";
 import { totalsMatch } from "@/lib/billing/verify-totals";
+import { getBillDocument } from "@/lib/billing/document";
+import type { BillDocument } from "@/lib/bill-pdf/types";
 import { requireUserOrThrow } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 
@@ -66,7 +68,13 @@ function valueToUnits(value: string, type: DiscountType, what: string): number {
  * totals on the screen differ, so a stale or edited form can never store wrong money.
  */
 export async function saveBill(input: SaveBillInput): Promise<
-  ActionResult<{ invoiceId: string; invoiceNo: string; grandTotal: string; negativeStock: { sku: string; productName: string; stockQty: number }[] }>
+  ActionResult<{
+    invoiceId: string;
+    invoiceNo: string;
+    grandTotal: string;
+    shareToken: string;
+    negativeStock: { sku: string; productName: string; stockQty: number }[];
+  }>
 > {
   const user = await requireUserOrThrow();
   const parsed = saveInput.safeParse(input);
@@ -141,7 +149,7 @@ export async function saveBill(input: SaveBillInput): Promise<
   };
 
   try {
-    const [row] = await callSql<{ result: { id: string; invoice_no: string } }>(
+    const [row] = await callSql<{ result: { id: string; invoice_no: string; share_token: string } }>(
       sql`select create_invoice(${JSON.stringify(payload)}::jsonb, ${user.id}) as result`,
     );
 
@@ -162,6 +170,7 @@ export async function saveBill(input: SaveBillInput): Promise<
       invoiceId: row.result.id,
       invoiceNo: row.result.invoice_no,
       grandTotal: paiseToDbString(calc.grandTotal),
+      shareToken: row.result.share_token,
       negativeStock,
     };
   } catch (err) {
@@ -185,4 +194,28 @@ export async function lookupCustomer(phone: string): Promise<ActionResult<{ cust
 export async function searchItems(q: string): Promise<ActionResult<{ items: SellableVariant[] }>> {
   await requireUserOrThrow();
   return { ok: true, items: await searchSellable(q) };
+}
+
+/** Everything the success screen needs to draw the bill (PDF, print, WhatsApp text). */
+export async function prepareBill(invoiceId: string): Promise<ActionResult<{ doc: BillDocument }>> {
+  await requireUserOrThrow();
+  if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
+  const doc = await getBillDocument(invoiceId);
+  if (!doc) return { ok: false, error: "Bill not found." };
+  return { ok: true, doc };
+}
+
+/** Records the WhatsApp send time on the bill (PLAN.md section 4: whatsapp_sent_at). */
+export async function markWhatsAppSent(invoiceId: string): Promise<ActionResult> {
+  await requireUserOrThrow();
+  if (!z.uuid().safeParse(invoiceId).success) return { ok: false, error: "Bill not found." };
+  try {
+    await getDb()
+      .update(schema.invoices)
+      .set({ whatsappSentAt: new Date() })
+      .where(eq(schema.invoices.id, invoiceId));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
 }

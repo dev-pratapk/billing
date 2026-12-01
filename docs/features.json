@@ -1,6 +1,6 @@
 {
   "_rules": "One feature at a time, in order, within the current phase. Only change `passes` and `notes`. Never delete or reword features or steps. A feature passes only when every step is demonstrably true and scripts/verify.sh passes.",
-  "current_phase": 2,
+  "current_phase": 3,
   "features": [
     {
       "id": "P0-01",
@@ -286,8 +286,8 @@
         "File name VGR-0001_CustomerName.pdf",
         "Generated in the browser and uploaded to R2 bills/{yyyy}/{invoice_no}.pdf; pdf_key saved"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Built with jspdf: A4 and 80 mm layouts (checked as rendered PDFs), file name VGR-0001_Name.pdf (e2e), stored in R2 as bills/{year}/{invoice}.pdf and served by the public link (e2e)."
     },
     {
       "id": "P3-02",
@@ -299,8 +299,8 @@
         "Unknown or cleared token returns 404",
         "No other route is reachable without login"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: /b/{token} serves the PDF with no login; unknown and badly formed tokens 404; a cancelled bill gives 410. Upload route needs a login (401)."
     },
     {
       "id": "P3-03",
@@ -313,7 +313,7 @@
         "whatsapp_sent_at is recorded"
       ],
       "passes": false,
-      "notes": ""
+      "notes": "Laptop path tested: wa.me opens the customer's number with the template text and bill link, and whatsapp_sent_at is recorded (e2e). NOT yet checked: Android Web Share with the PDF attached. User to confirm on a phone."
     },
     {
       "id": "P3-04",
@@ -324,7 +324,7 @@
         "Print A4 and 80 mm from the success screen and from bill history"
       ],
       "passes": false,
-      "notes": ""
+      "notes": "Print A4 and Print 80 mm are on the success screen and use the same PDFs (buttons enabled, e2e). NOT checked: the print dialog on a real printer, and printing from bill history (Phase 4)."
     },
     {
       "id": "P3-05",
@@ -335,7 +335,7 @@
         "Bill reaches a test WhatsApp number from both Android and laptop"
       ],
       "passes": false,
-      "notes": "Needs the user's devices: ask the user to confirm"
+      "notes": "Needs the user's Android phone and a test WhatsApp number."
     },
     {
       "id": "P4-01",

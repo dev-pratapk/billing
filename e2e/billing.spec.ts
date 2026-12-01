@@ -68,7 +68,9 @@ test.describe("P2-02..P2-05 billing", () => {
     await expect(page.getByText("Bill saved")).toBeVisible();
     await expect(page.getByText(/^VGR-\d{4,}$/)).toBeVisible();
     await expect(page.getByText(money(2160), { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Download PDF/ })).toBeDisabled(); // Phase 3
+    // Phase 3: the PDF is stored once the bill is saved, so download and print are ready
+    await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Print A4" })).toBeEnabled();
 
     // Stock: Red 5 − 2 = 3, Green 5 − 1 = 4
     await page.goto("/products");

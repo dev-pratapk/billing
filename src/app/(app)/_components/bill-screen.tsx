@@ -12,6 +12,7 @@ import { formatPaise, paiseToDbString, parsePercentToBasis, parseRupeesToPaise }
 import type { CustomerLookup, SellableVariant } from "@/lib/billing/queries";
 import { normalisePhone } from "@/lib/phone";
 import { lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
+import type { SavedBill } from "./bill-done";
 
 type CartLine = {
   key: string;
@@ -28,7 +29,7 @@ type CartLine = {
 
 type PaymentMode = "cash" | "upi" | "card";
 
-type Saved = { invoiceNo: string; grandTotal: string; negativeStock: { sku: string; productName: string; stockQty: number }[] };
+type Saved = SavedBill;
 
 let keySeq = 0;
 const newKey = () => `l${++keySeq}`;
@@ -295,41 +296,18 @@ export function BillScreen() {
         },
       });
       if (!res.ok) return setError(res.error);
-      setSaved({ invoiceNo: res.invoiceNo, grandTotal: res.grandTotal, negativeStock: res.negativeStock });
+      setSaved({
+        invoiceId: res.invoiceId,
+        invoiceNo: res.invoiceNo,
+        grandTotal: res.grandTotal,
+        shareToken: res.shareToken,
+        negativeStock: res.negativeStock,
+      });
     });
   }
 
   if (saved) {
-    return (
-      <div className="mx-auto max-w-lg space-y-6 py-6 text-center">
-        <p className="text-sm font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Bill saved</p>
-        <p className="text-4xl font-semibold tabular-nums">{saved.invoiceNo}</p>
-        <p className="text-2xl tabular-nums">{inr(Number(saved.grandTotal) * 100)}</p>
-
-        {saved.negativeStock.length > 0 && (
-          <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-left">
-            <p className="font-medium">Some items are now below zero in stock. Fix the stock count.</p>
-            <ul className="mt-2 space-y-1 text-sm">
-              {saved.negativeStock.map((n) => (
-                <li key={n.sku}>
-                  {n.productName} <span className="font-mono">{n.sku}</span>: {n.stockQty} pcs
-                </li>
-              ))}
-            </ul>
-            <Link href="/products/stock" className="mt-3 inline-block text-sm font-medium underline">
-              Go to Stock
-            </Link>
-          </div>
-        )}
-
-        <div className="grid gap-3">
-          <Button disabled variant="outline" className="h-14 text-base">Send on WhatsApp (Phase 3)</Button>
-          <Button disabled variant="outline" className="h-14 text-base">Download PDF (Phase 3)</Button>
-          <Button disabled variant="outline" className="h-14 text-base">Print (Phase 3)</Button>
-          <Button className="h-14 text-base" onClick={clearAll} autoFocus>New Bill</Button>
-        </div>
-      </div>
-    );
+    return <BillDone saved={saved} onNewBill={clearAll} />;
   }
 
   const calc = totals.ok && "calc" in totals ? totals.calc : null;
@@ -606,6 +584,12 @@ export function BillScreen() {
     </div>
   );
 }
+
+/** The success screen draws the PDF (jspdf). Loaded in the browser only, so it stays out of the Worker. */
+const BillDone = dynamic(() => import("./bill-done").then((m) => m.BillDone), {
+  ssr: false,
+  loading: () => <p className="p-6 text-center text-muted-foreground">Preparing…</p>,
+});
 
 /** Loaded only when the camera button is pressed, so the zxing code stays out of the first load. */
 const CameraScanner = dynamic(() => import("./camera-scanner").then((m) => m.CameraScanner), {

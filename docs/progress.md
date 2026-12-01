@@ -5,6 +5,24 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 3: bill PDF, public link, WhatsApp, print
+
+- docs/phase-3-plan.md. Bill PDF in the browser with jspdf: A4 and 80 mm (src/lib/bill-pdf/render.ts).
+  "Rs." instead of ₹ (standard PDF fonts have no rupee sign). Indian digit grouping.
+- Success screen (bill-done.tsx, loaded client-only): builds the A4 PDF, stores it through
+  POST /api/bills/[id]/pdf (login required, checks it is a PDF, R2 key bills/{year}/{invoice}.pdf),
+  then enables Send on WhatsApp, Download PDF, Print A4, Print 80 mm. Bill link shown.
+- Public link GET /b/[token] (no login): streams the PDF from R2; unknown or bad token 404, cancelled 410.
+- WhatsApp: Web Share with the PDF where available (phones), otherwise wa.me with the Settings template
+  and the bill link; whatsapp_sent_at recorded.
+- Verified on the Workers preview: 55 unit (incl. message template, file names, WhatsApp numbers,
+  money grouping), 67 e2e (desktop + Pixel 7) including bill-share.spec.ts. Sample PDFs checked as PNG.
+- Worker script 2.32 MB gzip (free plan limit 3 MB). jspdf kept out of the Worker by loading the
+  success screen client-only (it was 2.6 MB before that).
+- Known gaps: print dialog not automated; Android Web Share not tested; the success screen does not
+  yet have a bill history (Phase 4).
+- features.json: P3-01 and P3-02 passing. P3-03, P3-04, P3-05 wait for phone and printer checks.
+
 ## 2026-12-01 · Build and test (Workers runtime)
 
 - Production build: `next build` passes; OpenNext Workers bundle 2.01 MB gzip (free plan limit 3 MB).
