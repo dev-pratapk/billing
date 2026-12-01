@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
+import { downloadBlob } from "@/lib/bill-pdf/client";
+import { labelsPdf } from "@/lib/labels/pdf";
+import { DEFAULT_TEMPLATE, LABEL_TEMPLATES, labelCss, perPage, templateById } from "@/lib/labels/templates";
 import { searchLabelItems } from "../actions";
 import JsBarcode from "jsbarcode";
 import { Button } from "@/components/ui/button";
@@ -27,46 +30,7 @@ export type LabelProduct = {
 type Variant = LabelProduct["variants"][number];
 type Picked = { product: { id: string; name: string }; variant: Variant };
 
-type Template = "a4" | "thermal";
-
-const TEMPLATES: Record<Template, { label: string; hint: string; perPage: number }> = {
-  a4: { label: "A4 sticker sheet (38 × 21 mm, 65 per sheet)", hint: "Sticker sheet, e.g. 65-up A4", perPage: 65 },
-  thermal: { label: "Thermal roll (50 × 25 mm)", hint: "One label per sheet of paper, for a thermal printer", perPage: 1 },
-};
-
-/** Print-only CSS for each template. @page sizes are what the printer uses. */
-const PRINT_CSS: Record<Template, string> = {
-  a4: `
-    @page { size: A4; margin: 0; }
-    .lbl-sheet { width: 190.5mm; margin: 10.7mm 0 0 9.75mm; display: grid;
-      grid-template-columns: repeat(5, 38.1mm); grid-auto-rows: 21.2mm; page-break-after: always; }
-    .lbl-sheet:last-child { page-break-after: auto; }
-    .lbl { width: 38.1mm; height: 21.2mm; overflow: hidden; padding: 1.2mm 1.5mm; box-sizing: border-box;
-      font-family: Arial, sans-serif; color: #000; display: flex; flex-direction: column; justify-content: space-between; }
-    .lbl .shop { font-size: 5.5pt; letter-spacing: .3px; }
-    .lbl .pname { font-size: 7pt; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lbl .vname { font-size: 6pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lbl .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
-    .lbl .price { font-size: 7.5pt; font-weight: 700; white-space: nowrap; }
-    .lbl svg { width: 34mm; height: 6.5mm; display: block; margin: 0 auto; }
-    .lbl .code { font-size: 5pt; text-align: center; letter-spacing: .3px; }
-    .lbl .vrow { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
-    .lbl .mrp { font-size: 5pt; text-decoration: line-through; white-space: nowrap; }`,
-  thermal: `
-    @page { size: 50mm 25mm; margin: 0; }
-    .lbl-sheet { width: 50mm; height: 25mm; page-break-after: always; }
-    .lbl { width: 50mm; height: 25mm; overflow: hidden; padding: 1.5mm 2mm; box-sizing: border-box;
-      font-family: Arial, sans-serif; color: #000; display: flex; flex-direction: column; justify-content: space-between; }
-    .lbl .shop { font-size: 6pt; }
-    .lbl .pname { font-size: 8pt; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lbl .vname { font-size: 6.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lbl .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
-    .lbl .price { font-size: 9pt; font-weight: 700; white-space: nowrap; }
-    .lbl svg { width: 44mm; height: 7mm; display: block; margin: 0 auto; }
-    .lbl .code { font-size: 5.5pt; text-align: center; letter-spacing: .3px; }
-    .lbl .vrow { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
-    .lbl .mrp { font-size: 6pt; text-decoration: line-through; white-space: nowrap; }`,
-};
+const TEMPLATE_KEY = "vgr-label-template"; // this device's label size, remembered for next time
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
@@ -79,7 +43,23 @@ export function LabelPrinter({
   preselect: Record<string, number>;
   shopName: string;
 }) {
-  const [template, setTemplate] = useState<Template>("a4");
+  const [templateId, setTemplateId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(TEMPLATE_KEY) ?? DEFAULT_TEMPLATE.id;
+    } catch {
+      return DEFAULT_TEMPLATE.id;
+    }
+  });
+  const template = templateById(templateId);
+  const [making, setMaking] = useState(false);
+  function chooseTemplate(id: string) {
+    setTemplateId(id);
+    try {
+      localStorage.setItem(TEMPLATE_KEY, id);
+    } catch {
+      /* private window: just not remembered */
+    }
+  }
   const [results, setResults] = useState(initial);
   const [query, setQuery] = useState("");
   const [searching, startSearch] = useTransition();
@@ -126,9 +106,9 @@ export function LabelPrinter({
     [selected],
   );
 
-  const perPage = TEMPLATES[template].perPage;
-  const sheets = Array.from({ length: Math.ceil(labels.length / perPage) }, (_, i) =>
-    labels.slice(i * perPage, (i + 1) * perPage),
+  const n = perPage(template);
+  const sheets = Array.from({ length: Math.ceil(labels.length / n) }, (_, i) =>
+    labels.slice(i * n, (i + 1) * n),
   );
 
   function setCopy(product: { id: string; name: string }, variant: Variant, n: number) {
@@ -138,7 +118,7 @@ export function LabelPrinter({
 
   return (
     <div className="space-y-6">
-      <style>{PRINT_CSS[template]}</style>
+      <style>{labelCss(template)}</style>
 
       <div className="space-y-4 print:hidden">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -146,14 +126,15 @@ export function LabelPrinter({
             <label htmlFor="template" className="text-base font-medium">Label size</label>
             <select
               id="template"
-              value={template}
-              onChange={(e) => setTemplate(e.target.value as Template)}
+              value={template.id}
+              onChange={(e) => chooseTemplate(e.target.value)}
               className="h-12 w-full rounded-lg border bg-background px-3 text-base"
             >
-              <option value="a4">{TEMPLATES.a4.label}</option>
-              <option value="thermal">{TEMPLATES.thermal.label}</option>
+              {LABEL_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
             </select>
-            <p className="text-sm text-muted-foreground">{TEMPLATES[template].hint}</p>
+            <p className="text-sm text-muted-foreground">{template.hint}</p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor="search-labels" className="text-base font-medium">Find an item</label>
@@ -239,16 +220,39 @@ export function LabelPrinter({
           <p className="text-base">
             {labels.length === 0
               ? "Pick an item and how many labels you need."
-              : `${labels.length} label${labels.length === 1 ? "" : "s"} · ${sheets.length} ${template === "a4" ? "sheet" : "page"}${sheets.length === 1 ? "" : "s"}`}
+              : `${labels.length} label${labels.length === 1 ? "" : "s"} · ${sheets.length} ${template.pageW === 210 ? "sheet" : "page"}${sheets.length === 1 ? "" : "s"}`}
           </p>
-          <Button
-            type="button"
-            className="h-12 px-6 text-base"
-            disabled={labels.length === 0}
-            onClick={() => window.print()}
-          >
-            Print labels
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 px-5 text-base"
+              disabled={labels.length === 0 || making}
+              onClick={async () => {
+                setMaking(true);
+                try {
+                  const blob = await labelsPdf(
+                    labels.map((l) => ({ productName: l.productName, variantName: l.variantName, price: l.price, mrp: l.mrp, code: l.sku })),
+                    template,
+                    shopName,
+                  );
+                  downloadBlob(blob, `labels-${template.id}.pdf`);
+                } finally {
+                  setMaking(false);
+                }
+              }}
+            >
+              <Download className="size-5" /> {making ? "Making PDF…" : "Download PDF"}
+            </Button>
+            <Button
+              type="button"
+              className="h-12 px-6 text-base"
+              disabled={labels.length === 0}
+              onClick={() => window.print()}
+            >
+              Print labels
+            </Button>
+          </div>
         </div>
       </div>
 

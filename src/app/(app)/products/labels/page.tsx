@@ -4,7 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { listProducts } from "@/lib/products/queries";
 import { getShopSettings } from "@/lib/shop/settings";
-import { LabelPrinter } from "./_components/label-printer";
+import { LabelPrinter } from "./_components/label-printer-lazy";
+import { productIdForVariant } from "@/lib/products/queries";
 import { toLabelProduct } from "./label-items";
 
 export const metadata: Metadata = { title: "Print labels" };
@@ -15,17 +16,26 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * Starts with the 30 newest products (search finds the rest). From a product page,
  * /products/labels?product=<id> starts with that product and one label per piece in stock.
  */
-export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
-  const { product } = await searchParams;
-  const one = product && UUID.test(product) ? product : null;
+export default async function LabelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ product?: string; variant?: string; qty?: string }>;
+}) {
+  const { product, variant, qty } = await searchParams;
+  // ?variant=<id>&qty=<n>: after stock in, that size/colour with that many labels
+  const oneVariant = variant && UUID.test(variant) ? variant : null;
+  const one = oneVariant ? await productIdForVariant(oneVariant) : product && UUID.test(product) ? product : null;
+  const count = Math.min(500, Math.max(1, Number.parseInt(qty ?? "", 10) || 1));
   const [rows, shop] = await Promise.all([
     one ? listProducts({ ids: [one] }) : listProducts({ order: "newest", limit: 30 }),
     getShopSettings(),
   ]);
   const initial = rows.map(toLabelProduct);
-  const preselect = one
-    ? Object.fromEntries(initial.flatMap((p) => p.variants.map((v) => [v.id, Math.max(1, v.stockQty)])))
-    : {};
+  const preselect = oneVariant
+    ? { [oneVariant]: count }
+    : one
+      ? Object.fromEntries(initial.flatMap((p) => p.variants.map((v) => [v.id, Math.max(1, v.stockQty)])))
+      : {};
   return (
     <>
       <Link href="/products" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground print:hidden">

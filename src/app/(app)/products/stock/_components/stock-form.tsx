@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Tag } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +28,8 @@ export function StockForm() {
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // After stock in: offer labels for the pieces that just came in
+  const [lastIn, setLastIn] = useState<{ variantId: string; name: string; qty: number } | null>(null);
   const [searching, startSearch] = useTransition();
   const [saving, startSave] = useTransition();
   const scanRef = useRef<HTMLInputElement>(null);
@@ -86,6 +90,8 @@ export function StockForm() {
         return;
       }
       toast.success(`${selected.productName}: stock is now ${res.stockQty}`);
+      const added = Number.parseInt(qty, 10);
+      setLastIn(kind === "in" && added > 0 ? { variantId: selected.variantId, name: [selected.productName, selected.color, selected.size].filter(Boolean).join(" · "), qty: added } : null);
       reset();
     });
   }
@@ -94,6 +100,19 @@ export function StockForm() {
 
   return (
     <div className="space-y-6">
+      {lastIn && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/5 p-3">
+          <p className="text-base">
+            <span className="font-medium">+{lastIn.qty}</span> {lastIn.name}. Stick labels on the new pieces?
+          </p>
+          <div className="flex gap-2">
+            <Link href={`/products/labels?variant=${lastIn.variantId}&qty=${lastIn.qty}`} className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-4 text-base text-primary-foreground">
+              <Tag className="size-5" /> Print {lastIn.qty} label{lastIn.qty === 1 ? "" : "s"}
+            </Link>
+            <Button variant="ghost" className="h-12 text-base" onClick={() => setLastIn(null)}>Not now</Button>
+          </div>
+        </div>
+      )}
       <form onSubmit={search} role="search" className="flex gap-2">
         <Input
           ref={scanRef}

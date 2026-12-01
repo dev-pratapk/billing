@@ -194,3 +194,13 @@ export async function findVariantsForStock(q: string): Promise<StockVariant[]> {
     )
     .slice(0, 30);
 }
+
+/** The product a size/colour belongs to (for "print labels for this item"). */
+export async function productIdForVariant(variantId: string): Promise<string | null> {
+  const [r] = await getDb()
+    .select({ id: productVariants.productId })
+    .from(productVariants)
+    .where(eq(productVariants.id, variantId))
+    .limit(1);
+  return r?.id ?? null;
+}
