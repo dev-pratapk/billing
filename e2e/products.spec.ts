@@ -106,7 +106,7 @@ test.describe("product list pages", () => {
   test("shows 24 at a time with Previous / Next that keep the filters", async ({ page }) => {
     await login(page);
     await page.goto("/products");
-    const summary = page.getByText(/^Showing \d+–\d+ of [\d,]+ products$/);
+    const summary = page.getByText(/^Showing \d+–\d+ of [\d,]+ products?$/);
     await expect(summary).toBeVisible();
     const total = Number((await summary.innerText()).match(/of ([\d,]+)/)![1].replace(/,/g, ""));
     await expect(page.getByRole("main").locator("ul.grid > li")).toHaveCount(Math.min(24, total));

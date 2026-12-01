@@ -16,6 +16,8 @@ export type LabelProduct = {
     size: string | null;
     color: string | null;
     sellingPrice: string;
+    /** MRP printed (struck through) when it is above the selling price. */
+    mrp: string | null;
     stockQty: number;
   }[];
 };
@@ -44,8 +46,10 @@ const PRINT_CSS: Record<Template, string> = {
     .lbl .vname { font-size: 6pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lbl .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
     .lbl .price { font-size: 7.5pt; font-weight: 700; white-space: nowrap; }
-    .lbl svg { width: 34mm; height: 6.5mm; display: block; }
-    .lbl .code { font-size: 5pt; }`,
+    .lbl svg { width: 34mm; height: 6.5mm; display: block; margin: 0 auto; }
+    .lbl .code { font-size: 5pt; text-align: center; letter-spacing: .3px; }
+    .lbl .vrow { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
+    .lbl .mrp { font-size: 5pt; text-decoration: line-through; white-space: nowrap; }`,
   thermal: `
     @page { size: 50mm 25mm; margin: 0; }
     .lbl-sheet { width: 50mm; height: 25mm; page-break-after: always; }
@@ -56,8 +60,10 @@ const PRINT_CSS: Record<Template, string> = {
     .lbl .vname { font-size: 6.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lbl .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
     .lbl .price { font-size: 9pt; font-weight: 700; white-space: nowrap; }
-    .lbl svg { width: 44mm; height: 7mm; display: block; }
-    .lbl .code { font-size: 5.5pt; }`,
+    .lbl svg { width: 44mm; height: 7mm; display: block; margin: 0 auto; }
+    .lbl .code { font-size: 5.5pt; text-align: center; letter-spacing: .3px; }
+    .lbl .vrow { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; }
+    .lbl .mrp { font-size: 6pt; text-decoration: line-through; white-space: nowrap; }`,
 };
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
@@ -111,6 +117,7 @@ export function LabelPrinter({
           productName: product.name,
           variantName: [variant.color, variant.size].filter(Boolean).join(" · "),
           price: money.format(Number(variant.sellingPrice)),
+          mrp: variant.mrp && Number(variant.mrp) > Number(variant.sellingPrice) ? money.format(Number(variant.mrp)) : null,
           sku: variant.sku,
         })),
       ),
@@ -226,7 +233,7 @@ export function LabelPrinter({
           )}
         </ul>
 
-        <div className="sticky bottom-20 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/95 p-3 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-md backdrop-blur md:bottom-4">
           <p className="text-base">
             {labels.length === 0
               ? "Pick an item and how many labels you need."
@@ -254,7 +261,10 @@ export function LabelPrinter({
                     <span className="price">{l.price}</span>
                   </div>
                   <div className="pname">{l.productName}</div>
-                  <div className="vname">{l.variantName || "Standard"}</div>
+                  <div className="vrow">
+                    <span className="vname">{l.variantName || "Standard"}</span>
+                    {l.mrp && <span className="mrp">MRP {l.mrp}</span>}
+                  </div>
                 </div>
                 <div>
                   <BarcodeSvg value={l.sku} />

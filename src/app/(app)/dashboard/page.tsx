@@ -21,6 +21,7 @@ import { HorizontalBars, SalesLine } from "./_components/charts-lazy";
 export const metadata: Metadata = { title: "Dashboard" };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const bills = (n: number) => `${n} bill${n === 1 ? "" : "s"}`;
 const rupees = (v: string | number) => formatPaise(Math.round(Number(v) * 100));
 
 /** Day arithmetic on YYYY-MM-DD strings (calendar days, no timezone shift). */
@@ -108,11 +109,11 @@ export default async function DashboardPage({
         <Button type="submit" name="range" value="custom" variant="outline" className="h-12 px-4 text-base">Show dates</Button>
       </form>
 
-      <section aria-label="Key numbers" className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Key numbers" className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card title="Today's sales" value={rupees(todaySum.sales)} sub={withRefunds(`${todaySum.bills} bill${todaySum.bills === 1 ? "" : "s"} today`, todaySum.refunds)} />
         <Card title="Today's bills" value={String(todaySum.bills)} sub={`average ${rupees(todaySum.average)}`} />
-        <Card title="This month's sales" value={rupees(monthSum.sales)} sub={withRefunds(`${monthSum.bills} bills so far`, monthSum.refunds)} />
-        <Card title="Average bill" value={rupees(periodSum.average)} sub={`${label}: ${periodSum.bills} bills, ${rupees(periodSum.sales)}`} />
+        <Card title="This month's sales" value={rupees(monthSum.sales)} sub={withRefunds(`${bills(monthSum.bills)} so far`, monthSum.refunds)} />
+        <Card title="Average bill" value={rupees(periodSum.average)} sub={`${label}: ${bills(periodSum.bills)}, ${rupees(periodSum.sales)}`} />
       </section>
 
       {stock.negative.length > 0 && (
@@ -163,7 +164,7 @@ export default async function DashboardPage({
               <HorizontalBars label="Sales by payment mode" data={payments.map((p) => ({ name: paymentLabel(p.mode), value: p.sales }))} />
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-                <ul className="mt-2">{payments.map((p) => <li key={p.mode}>{paymentLabel(p.mode)}: {rupees(p.sales)} ({p.bills} bills)</li>)}</ul>
+                <ul className="mt-2">{payments.map((p) => <li key={p.mode}>{paymentLabel(p.mode)}: {rupees(p.sales)} ({bills(p.bills)})</li>)}</ul>
               </details>
             </>
           )}
@@ -238,10 +239,10 @@ export default async function DashboardPage({
 
 function Card({ title, value, sub }: { title: string; value: string; sub: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
       <p className="text-sm text-muted-foreground">{title}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{sub}</p>
+      <p className="mt-1 break-words text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{sub}</p>
     </div>
   );
 }

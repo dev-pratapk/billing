@@ -13,6 +13,7 @@ export function toLabelProduct(p: ProductListRow): LabelProduct {
       size: v.size,
       color: v.color,
       sellingPrice: v.sellingPrice,
+      mrp: v.mrp,
       stockQty: v.stockQty,
     })),
   };

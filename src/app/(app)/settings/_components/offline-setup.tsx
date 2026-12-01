@@ -75,7 +75,7 @@ export function OfflineSetup({ devices }: { devices: Device[] }) {
         <div className="space-y-2">
           <p className="text-base">
             <span className="font-medium">This laptop is set up</span> as &ldquo;{s.deviceName}&rdquo; · {s.numbersLeft} offline numbers ready
-            {s.waiting > 0 && ` · ${s.waiting} bills waiting`}
+            {s.waiting > 0 && ` · ${s.waiting} bill${s.waiting === 1 ? "" : "s"} waiting`}
           </p>
           <Button variant="outline" className="h-12 text-base" disabled={pending || !thisId} onClick={() => thisId && turnOff(thisId, true)}>
             Turn off offline billing on this laptop

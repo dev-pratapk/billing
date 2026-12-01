@@ -70,7 +70,7 @@ test.describe("P1-05 / P1-06 stock in and adjustments", () => {
     await page.getByLabel("Scan or search").fill(sku);
     await page.keyboard.press("Enter");
     await expect(page.getByText("in stock now")).toBeVisible();
-    await expect(page.getByText(name)).toBeVisible();
+    await expect(page.locator("p.text-lg", { hasText: name })).toBeVisible(); // the picked item (lists below also name it)
 
     // Stock in: +4
     await page.getByLabel("Quantity").fill("4");

@@ -41,14 +41,14 @@ export function ProductFilters({
   }, [text, cat, order, q, category, sort, pathname, router]);
 
   return (
-    <form className="flex flex-1 flex-col gap-3 sm:flex-row" role="search" onSubmit={(e) => e.preventDefault()}>
+    <form className="grid flex-1 grid-cols-2 gap-3 sm:flex sm:flex-row" role="search" onSubmit={(e) => e.preventDefault()}>
       <Input
         name="q"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Search name, barcode, size or colour"
         aria-label="Search products"
-        className="h-12 text-base sm:flex-1"
+        className="col-span-2 h-12 text-base sm:flex-1"
         aria-busy={pending}
       />
       <select
@@ -56,7 +56,7 @@ export function ProductFilters({
         value={cat}
         onChange={(e) => setCat(e.target.value)}
         aria-label="Filter by category"
-        className="h-12 rounded-lg border bg-background px-3 text-base"
+        className="h-12 min-w-0 rounded-lg border bg-background px-3 text-base"
       >
         <option value="">All categories</option>
         {categories.map((c) => (
@@ -68,7 +68,7 @@ export function ProductFilters({
         value={order}
         onChange={(e) => setOrder(e.target.value)}
         aria-label="Sort products"
-        className="h-12 rounded-lg border bg-background px-3 text-base"
+        className="h-12 min-w-0 rounded-lg border bg-background px-3 text-base"
       >
         <option value="">Newest first</option>
         <option value="name">Name A–Z</option>

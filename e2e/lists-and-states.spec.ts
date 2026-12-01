@@ -5,7 +5,7 @@ import { login } from "./helpers";
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 async function totalFrom(page: Page, noun: string) {
-  const summary = page.getByText(new RegExp(`^Showing \\d+–\\d+ of [\\d,]+ ${noun}$`));
+  const summary = page.getByText(new RegExp(`^Showing \\d+–\\d+ of [\\d,]+ ${noun.replace(/s$/, "")}s?$`));
   await expect(summary).toBeVisible();
   return Number((await summary.innerText()).match(/of ([\d,]+)/)![1].replace(/,/g, ""));
 }

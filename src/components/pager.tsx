@@ -24,7 +24,7 @@ export function Pager({
   return (
     <nav aria-label={`${noun} pages`} className="mt-6 flex flex-wrap items-center justify-between gap-3">
       <p className="text-base text-muted-foreground">
-        Showing {info.first}–{info.last} of {total.toLocaleString("en-IN")} {noun}
+        Showing {info.first}–{info.last} of {total.toLocaleString("en-IN")} {total === 1 ? noun.replace(/s$/, "") : noun}
       </p>
       {info.pages > 1 && (
         <div className="flex items-center gap-2">

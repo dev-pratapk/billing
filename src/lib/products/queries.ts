@@ -24,6 +24,7 @@ export type ProductListRow = {
     size: string | null;
     color: string | null;
     sellingPrice: string;
+    mrp: string | null;
     stockQty: number;
     lowStockThreshold: number | null;
   }[];
@@ -110,6 +111,7 @@ export async function listProducts(opts: ProductListOptions): Promise<ProductLis
         size: v.size,
         color: v.color,
         sellingPrice: v.sellingPrice,
+        mrp: v.mrp,
         stockQty: v.stockQty,
         lowStockThreshold: v.lowStockThreshold,
       }));

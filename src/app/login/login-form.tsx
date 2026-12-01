@@ -49,6 +49,9 @@ export function LoginForm() {
           <Button type="submit" disabled={pending} className="w-full h-12 text-base">
             {pending ? "Logging in…" : "Log in"}
           </Button>
+          <p className="text-center text-sm text-muted-foreground">
+            Forgot your password? Ask the owner to set a new one (Settings → Staff logins).
+          </p>
         </form>
       </CardContent>
     </Card>

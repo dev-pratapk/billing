@@ -39,7 +39,7 @@ async function priceAboveTopTen(page: Page): Promise<string> {
 }
 
 const cardValue = (page: Page, title: string) =>
-  page.locator("section[aria-label='Key numbers'] > div", { hasText: title }).locator("p.text-2xl");
+  page.locator("section[aria-label='Key numbers'] > div", { hasText: title }).locator("p.font-semibold");
 
 test.describe("P5-01 dashboard", () => {
   test("cards move when a bill is saved, charts render, range buttons work", async ({ page }) => {

@@ -21,12 +21,28 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Shop details and the lists the shop uses." />
 
-      <section className="mb-10 space-y-3">
+      <nav aria-label="Settings sections" className="mb-6 flex flex-wrap gap-2">
+        {[
+          ["#shop", "Shop details"],
+          ["#staff", "Staff logins"],
+          ["#offline", "Offline billing"],
+          ["#logo", "Logo"],
+          ["#returns", "Returns"],
+          ["#categories", "Categories"],
+          ["#export", "Export & backup"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="inline-flex h-10 items-center rounded-full border bg-card px-4 text-sm font-medium hover:bg-muted">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <section id="shop" className="scroll-mt-4 mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Shop details</h2>
         <ShopForm shop={shop} />
       </section>
 
-      <section className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+      <section id="staff" className="scroll-mt-4 mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div>
           <h2 className="text-lg font-semibold">Staff logins</h2>
           <p className="text-sm text-muted-foreground">Add a login for each person, reset a password, or turn a login off.</p>
@@ -34,22 +50,22 @@ export default async function SettingsPage() {
         <Link href="/settings/staff" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Manage staff logins</Link>
       </section>
 
-      <section className="mb-10 space-y-3">
+      <section id="offline" className="scroll-mt-4 mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Offline billing</h2>
         <OfflineSetup devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt ? d.lastSeenAt.toISOString() : null }))} />
       </section>
 
-      <section className="mb-10 space-y-3">
+      <section id="logo" className="scroll-mt-4 mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Logo</h2>
         <LogoForm logoKey={shop.logoKey} />
       </section>
 
-      <section className="mb-10 space-y-3">
+      <section id="returns" className="scroll-mt-4 mb-10 space-y-3">
         <h2 className="text-lg font-semibold">Returns and refunds</h2>
         <ReturnForm returnWindowDays={shop.returnWindowDays} refundPermission={shop.refundPermission} />
       </section>
 
-      <section className="space-y-3">
+      <section id="categories" className="scroll-mt-4 space-y-3">
         <h2 className="text-lg font-semibold">Categories</h2>
         <p className="text-sm text-muted-foreground">
           Used to group products. A category that still has products can&apos;t be deleted.
@@ -57,7 +73,7 @@ export default async function SettingsPage() {
         <CategoryManager categories={categories} />
       </section>
 
-      <section className="mt-10 space-y-4">
+      <section id="export" className="scroll-mt-4 mt-10 space-y-4">
         <h2 className="text-lg font-semibold">Export and backup</h2>
         <p className="text-sm text-muted-foreground">Files open in Excel or Google Sheets. Bills and items use the dates you choose (IST days).</p>
         <form action="/api/export/bills" method="get" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]">

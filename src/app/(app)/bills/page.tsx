@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { istToday } from "@/lib/billing/dates";
 import { Pager } from "@/components/pager";
+import { MoreFilters } from "./_components/more-filters";
 import { countBills, itemCounts, listBills } from "@/lib/billing/history";
 import { pageInfo, parsePage } from "@/lib/paging";
 import { requireUser } from "@/lib/session";
@@ -25,6 +26,7 @@ export default async function BillsPage({
   const from = sp.from && DATE.test(sp.from) ? sp.from : "";
   const to = sp.to && DATE.test(sp.to) ? sp.to : "";
   const filters = { from, to, paymentMode: sp.pay ?? "", status: sp.status ?? "", q: sp.q ?? "" };
+  const activeFilters = [from, to, filters.paymentMode, filters.status].filter(Boolean).length;
   const total = await countBills(filters);
   const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
   const bills = await listBills(filters, { limit: PAGE_SIZE, offset: info.offset });
@@ -33,7 +35,7 @@ export default async function BillsPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <PageHeader title="Bills" description="Every bill, newest first. Open one to print, resend, return items or cancel." />
         <div className="flex flex-wrap gap-2">
           {me.role === "owner" && (
@@ -44,41 +46,46 @@ export default async function BillsPage({
         </div>
       </div>
 
-      <form className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">From</span>
-          <Input type="date" name="from" defaultValue={from} max={today} className="h-12 text-base" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">To</span>
-          <Input type="date" name="to" defaultValue={to} max={today} className="h-12 text-base" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Payment</span>
-          <select name="pay" defaultValue={filters.paymentMode} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
-            <option value="">All</option>
-            <option value="cash">Cash</option>
-            <option value="upi">UPI</option>
-            <option value="card">Card</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Status</span>
-          <select name="status" defaultValue={filters.status} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
-            <option value="">All</option>
-            <option value="paid">Paid</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="review">Needs check (offline)</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-sm lg:col-span-1">
-          <span className="font-medium">Search</span>
-          <Input name="q" defaultValue={filters.q} placeholder="Name, phone, bill no." className="h-12 text-base" />
-        </label>
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="h-12 flex-1 text-base">Show</Button>
-          <Link href="/bills" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Clear</Link>
+      <form className="mb-6 space-y-3 rounded-xl border bg-card p-4" role="search" aria-label="Find bills">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label className="sm:flex-1">
+            <span className="sr-only">Search</span>
+            <Input name="q" defaultValue={filters.q} placeholder="Search: customer name, phone or bill no." aria-label="Search bills" className="h-12 text-base" />
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" className="h-12 flex-1 px-6 text-base sm:flex-none">Show</Button>
+            <Link href="/bills" className="inline-flex h-12 items-center justify-center rounded-lg border px-4 text-base hover:bg-muted">Clear</Link>
+          </div>
         </div>
+        {/* Phones: more filters fold away; desktop: always shown */}
+        <MoreFilters active={activeFilters}>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">From</span>
+              <Input type="date" name="from" defaultValue={from} max={today} className="h-12 text-base" />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">To</span>
+              <Input type="date" name="to" defaultValue={to} max={today} className="h-12 text-base" />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Payment</span>
+              <select name="pay" defaultValue={filters.paymentMode} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
+                <option value="">All</option>
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="card">Card</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Status</span>
+              <select name="status" defaultValue={filters.status} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
+                <option value="">All</option>
+                <option value="paid">Paid</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="review">Needs check (offline)</option>
+              </select>
+            </label>
+        </MoreFilters>
       </form>
 
       {bills.length === 0 ? (

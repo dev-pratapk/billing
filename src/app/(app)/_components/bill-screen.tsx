@@ -728,6 +728,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
               </Button>
             ))}
           </div>
+          {payment === "cash" && (
+            <CashChange key={clientId} due={exchange ? due : calc?.grandTotal ?? 0} />
+          )}
         </section>
 
         {/* Totals: desktop side panel. Phones use the bottom bar below. */}
@@ -825,6 +828,41 @@ function LabeledInput({
     <div className={`space-y-1 ${className ?? ""}`}>
       <span className="text-sm text-muted-foreground">{label}</span>
       <Input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} inputMode={inputMode} className="h-12 text-base" />
+    </div>
+  );
+}
+
+/**
+ * Cash counter help: type what the customer handed over, see the change to give back.
+ * Only a calculator on screen; nothing here is saved with the bill.
+ */
+function CashChange({ due }: { due: number }) {
+  const [given, setGiven] = useState("");
+  if (due <= 0) return null;
+  const paise = given.trim() ? parseRupeesToPaise(given) : null;
+  const diff = paise === null ? null : paise - due;
+  return (
+    <div className="space-y-1.5 border-t pt-3">
+      <label htmlFor="cash-given" className="text-sm font-medium">Cash received (optional)</label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          id="cash-given"
+          value={given}
+          onChange={(e) => setGiven(e.target.value)}
+          inputMode="decimal"
+          placeholder="e.g. 2000"
+          className="h-12 w-36 text-base"
+        />
+        {diff !== null && (
+          <p
+            aria-live="polite"
+            className={diff >= 0 ? "text-lg font-semibold text-emerald-700 dark:text-emerald-400" : "text-base font-medium text-destructive"}
+          >
+            {diff >= 0 ? `Give back ${inr(diff)}` : `Short by ${inr(-diff)}`}
+          </p>
+        )}
+      </div>
+      {given.trim() !== "" && paise === null && <p className="text-sm text-destructive">Type an amount, e.g. 2000</p>}
     </div>
   );
 }

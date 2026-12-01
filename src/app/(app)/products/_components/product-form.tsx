@@ -243,7 +243,7 @@ export function ProductForm({
         </p>
       )}
 
-      <div className="sticky bottom-20 flex gap-3 rounded-xl bg-background/95 p-2 backdrop-blur md:bottom-4">
+      <div className="sticky bottom-20 flex gap-3 rounded-xl border bg-background/95 p-2 shadow-md backdrop-blur md:bottom-4">
         <Button type="button" variant="outline" className="h-14 flex-1 text-base" onClick={() => router.push("/products")}>
           Cancel
         </Button>

@@ -5,6 +5,17 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Product review: a new owner's first session (docs/product-review.md)
+
+- Walked an empty shop as a new owner on desktop and phone and fixed what got in the way: getting-started
+  card, cash received → change, Stock screen lists, product card Labels/Edit, phone filters for Products
+  and Bills, label MRP and centred code, pop-ups hidden in print, Settings jump links, two-column
+  dashboard cards on phones, sticky bar borders, singular/plural words, forgot-password hint.
+- Gaps that need the owner's decision are listed in docs/product-review.md (import, size × colour
+  grid, maker barcodes, label PDF, purchase entry, stock count, split payment, credit, GST, hold bill).
+- Tests: e2e/ui-helpers.spec.ts; updated selectors in edit-and-stock, phase5, paging tests.
+  verify.sh green on a fresh database (89 unit, 116 e2e).
+
 ## 2026-12-01 · Offline billing on the counter laptop (Phase 7, ADR 0007)
 
 - DB (migrations 0010–0012): offline_devices, bill_number_blocks, void_bill_numbers; invoices.client_id,

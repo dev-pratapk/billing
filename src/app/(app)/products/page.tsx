@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -115,11 +115,21 @@ export default async function ProductsPage({
                     );
                   })}
                 </ul>
-                {lowCount > 0 && (
-                  <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-400">
-                    {lowCount} low on stock
-                  </p>
-                )}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                  {lowCount > 0 ? (
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{lowCount} low on stock</p>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex gap-2">
+                    <Link href={`/products/labels?product=${p.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted">
+                      <Tag className="size-4" /> Labels
+                    </Link>
+                    <Link href={`/products/${p.id}`} className="inline-flex h-10 items-center rounded-lg border px-3 text-sm font-medium hover:bg-muted">
+                      Edit
+                    </Link>
+                  </div>
+                </div>
               </li>
             );
           })}
