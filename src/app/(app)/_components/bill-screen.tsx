@@ -1,0 +1,662 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Camera, Minus, Plus, Search, ScanBarcode, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { calcBill, type LineInput } from "@/lib/billing/calc";
+import { formatPaise, paiseToDbString, parsePercentToBasis, parseRupeesToPaise } from "@/lib/billing/money";
+import type { CustomerLookup, SellableVariant } from "@/lib/billing/queries";
+import { normalisePhone } from "@/lib/phone";
+import { lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
+
+type CartLine = {
+  key: string;
+  variantId: string | null;
+  itemName: string;
+  sku: string | null;
+  stockQty: number | null;
+  mrp: string; // rupees as typed, "" = none
+  qty: number;
+  rate: string; // rupees as typed
+  discountType: "amount" | "percent";
+  discountValue: string; // as typed
+};
+
+type PaymentMode = "cash" | "upi" | "card";
+
+type Saved = { invoiceNo: string; grandTotal: string; negativeStock: { sku: string; productName: string; stockQty: number }[] };
+
+let keySeq = 0;
+const newKey = () => `l${++keySeq}`;
+
+/** Turns what is on screen into calc.ts input. Throws a plain message for a bad value. */
+function toCalcLine(l: CartLine): LineInput {
+  const rate = parseRupeesToPaise(l.rate);
+  if (rate === null) throw new Error(`Rate of "${l.itemName}" is not a valid amount`);
+  const mrp = l.mrp.trim() === "" ? null : parseRupeesToPaise(l.mrp);
+  if (l.mrp.trim() !== "" && mrp === null) throw new Error(`MRP of "${l.itemName}" is not a valid amount`);
+  const dv = l.discountValue.trim();
+  let discountValue = 0;
+  if (dv !== "" && dv !== "0") {
+    const units = l.discountType === "percent" ? parsePercentToBasis(dv) : parseRupeesToPaise(dv);
+    if (units === null) throw new Error(`Discount on "${l.itemName}" is not valid`);
+    discountValue = units;
+  }
+  return {
+    qty: l.qty,
+    rate,
+    mrp,
+    discountType: discountValue === 0 ? null : l.discountType,
+    discountValue,
+  };
+}
+
+const inr = (paise: number) => formatPaise(paise);
+
+export function BillScreen() {
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [scan, setScan] = useState("");
+  const [scanMiss, setScanMiss] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<SellableVariant[]>([]);
+  const [phone, setPhone] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [walkIn, setWalkIn] = useState(false);
+  const [lookup, setLookup] = useState<CustomerLookup | null>(null);
+  const [billDiscountType, setBillDiscountType] = useState<"amount" | "percent">("amount");
+  const [billDiscountValue, setBillDiscountValue] = useState("");
+  const [payment, setPayment] = useState<PaymentMode>("cash");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [saving, startSave] = useTransition();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [, startScan] = useTransition();
+
+  const scanRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const latestPhone = useRef("");
+
+  // Totals, live. Any bad value shows as a plain message instead of a number.
+  const totals = useMemo(() => {
+    try {
+      if (cart.length === 0) return { ok: false as const, error: null };
+      const bdv = billDiscountValue.trim();
+      const bd = bdv === "" || bdv === "0" ? null : billDiscountType === "percent" ? parsePercentToBasis(bdv) : parseRupeesToPaise(bdv);
+      if (bd === null && bdv !== "" && bdv !== "0") return { ok: false as const, error: "Bill discount is not valid" };
+      const calc = calcBill({
+        items: cart.map(toCalcLine),
+        billDiscountType: bd ? billDiscountType : null,
+        billDiscountValue: bd ?? 0,
+      });
+      return { ok: true as const, calc };
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : "Check the bill" };
+    }
+  }, [cart, billDiscountType, billDiscountValue]);
+
+  /** Looks up the customer once 10 digits are typed. Only the latest number's answer is used. */
+  function onPhoneChange(value: string) {
+    setPhone(value);
+    const p = normalisePhone(value);
+    latestPhone.current = p ?? "";
+    if (!p) {
+      setLookup(null);
+      return;
+    }
+    lookupCustomer(p).then((res) => {
+      if (!res.ok || latestPhone.current !== p) return;
+      setLookup(res.customer);
+      const found = res.customer?.found ? res.customer : null;
+      if (found?.name) setCustomerName((name) => name || found.name || "");
+    });
+  }
+
+  // Search with a short pause after typing
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!search.trim()) {
+        setResults([]);
+        return;
+      }
+      searchItems(search).then((r) => r.ok && setResults(r.items));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Keyboard shortcuts (desktop): F2 scan, F4 customer, F8 save, Esc clear
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (saved) return;
+      if (e.key === "F2") {
+        e.preventDefault();
+        scanRef.current?.focus();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        phoneRef.current?.focus();
+      } else if (e.key === "F8") {
+        e.preventDefault();
+        save();
+      } else if (e.key === "Escape") {
+        const target = e.target as HTMLElement;
+        if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+        if (cart.length === 0 || window.confirm("Clear this bill?")) clearAll();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  function addVariant(v: SellableVariant) {
+    setScanMiss(null);
+    setError(null);
+    setCart((c) => {
+      const existing = c.find((l) => l.variantId === v.variantId);
+      if (existing) {
+        const next = c.map((l) => (l.variantId === v.variantId ? { ...l, qty: l.qty + 1 } : l));
+        const line = next.find((l) => l.variantId === v.variantId)!;
+        if (line.stockQty !== null && line.qty > line.stockQty) {
+          toast.warning(`Only ${line.stockQty} in stock. Sale goes ahead, stock will show negative.`);
+        }
+        return next;
+      }
+      return [
+        ...c,
+        {
+          key: newKey(),
+          variantId: v.variantId,
+          itemName: [v.productName, v.color, v.size].filter(Boolean).join(" · "),
+          sku: v.sku,
+          stockQty: v.stockQty,
+          mrp: v.mrp ?? "",
+          qty: 1,
+          rate: v.sellingPrice,
+          discountType: "amount",
+          discountValue: "",
+        },
+      ];
+    });
+    setSearch("");
+    setResults([]);
+    scanRef.current?.focus();
+  }
+
+  function onCameraCode(code: string) {
+    setCameraOpen(false);
+    setScan(code);
+    startScan(async () => {
+      const res = await scanCode(code);
+      if (!res.ok) return setError(res.error);
+      if (res.item) addVariant(res.item);
+      else setScanMiss(code);
+    });
+  }
+
+  function onScan(e: React.FormEvent) {
+    e.preventDefault();
+    const code = scan.trim();
+    if (!code) return;
+    setScan("");
+    startScan(async () => {
+      const res = await scanCode(code);
+      if (!res.ok) return setError(res.error);
+      if (res.item) addVariant(res.item);
+      else setScanMiss(code);
+      scanRef.current?.focus();
+    });
+  }
+
+  function updateLine(key: string, patch: Partial<CartLine>) {
+    setCart((c) => c.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  }
+
+  function removeLine(key: string) {
+    setCart((c) => c.filter((l) => l.key !== key));
+  }
+
+  function addManual() {
+    setCart((c) => [
+      ...c,
+      {
+        key: newKey(),
+        variantId: null,
+        itemName: "Custom item",
+        sku: null,
+        stockQty: null,
+        mrp: "",
+        qty: 1,
+        rate: "",
+        discountType: "amount",
+        discountValue: "",
+      },
+    ]);
+  }
+
+  function clearAll() {
+    setCart([]);
+    setScan("");
+    setScanMiss(null);
+    setSearch("");
+    setResults([]);
+    setPhone("");
+    setCustomerName("");
+    setWalkIn(false);
+    setLookup(null);
+    setBillDiscountValue("");
+    setBillDiscountType("amount");
+    setPayment("cash");
+    setError(null);
+    setSaved(null);
+    scanRef.current?.focus();
+  }
+
+  function save() {
+    if (saving) return;
+    setError(null);
+    if (cart.length === 0) return setError("Add at least one item first.");
+    if (!totals.ok || !("calc" in totals)) return setError(totals.error ?? "Check the bill.");
+
+    const calc = totals.calc;
+    const phoneDigits = walkIn ? "" : phone.trim();
+    if (phoneDigits && !normalisePhone(phoneDigits)) return setError("Customer phone: type 10 digits, or tick Walk-in.");
+    const bdv = billDiscountValue.trim();
+    const billDiscountValueSend = bdv === "" ? "0" : bdv;
+
+    const items = cart.map((l) => {
+      const dv = l.discountValue.trim();
+      return {
+        variantId: l.variantId,
+        itemName: l.itemName,
+        mrp: l.mrp.trim() === "" ? null : l.mrp.trim(),
+        qty: l.qty,
+        rate: l.rate.trim(),
+        discountType: dv === "" || dv === "0" ? null : l.discountType,
+        discountValue: dv === "" ? "0" : dv,
+      };
+    });
+
+    startSave(async () => {
+      const res = await saveBill({
+        items,
+        customerPhone: phoneDigits,
+        customerName: walkIn ? "" : customerName.trim(),
+        billDiscountType: bdv === "" || bdv === "0" ? null : billDiscountType,
+        billDiscountValue: billDiscountValueSend,
+        paymentMode: payment,
+        shown: {
+          subtotal: paiseToDbString(calc.subtotal),
+          grandTotal: paiseToDbString(calc.grandTotal),
+          roundOff: paiseToDbString(calc.roundOff),
+          billDiscountAmount: paiseToDbString(calc.billDiscountAmount),
+          saved: paiseToDbString(calc.saved),
+        },
+      });
+      if (!res.ok) return setError(res.error);
+      setSaved({ invoiceNo: res.invoiceNo, grandTotal: res.grandTotal, negativeStock: res.negativeStock });
+    });
+  }
+
+  if (saved) {
+    return (
+      <div className="mx-auto max-w-lg space-y-6 py-6 text-center">
+        <p className="text-sm font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Bill saved</p>
+        <p className="text-4xl font-semibold tabular-nums">{saved.invoiceNo}</p>
+        <p className="text-2xl tabular-nums">{inr(Number(saved.grandTotal) * 100)}</p>
+
+        {saved.negativeStock.length > 0 && (
+          <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-left">
+            <p className="font-medium">Some items are now below zero in stock. Fix the stock count.</p>
+            <ul className="mt-2 space-y-1 text-sm">
+              {saved.negativeStock.map((n) => (
+                <li key={n.sku}>
+                  {n.productName} <span className="font-mono">{n.sku}</span>: {n.stockQty} pcs
+                </li>
+              ))}
+            </ul>
+            <Link href="/products/stock" className="mt-3 inline-block text-sm font-medium underline">
+              Go to Stock
+            </Link>
+          </div>
+        )}
+
+        <div className="grid gap-3">
+          <Button disabled variant="outline" className="h-14 text-base">Send on WhatsApp (Phase 3)</Button>
+          <Button disabled variant="outline" className="h-14 text-base">Download PDF (Phase 3)</Button>
+          <Button disabled variant="outline" className="h-14 text-base">Print (Phase 3)</Button>
+          <Button className="h-14 text-base" onClick={clearAll} autoFocus>New Bill</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const calc = totals.ok && "calc" in totals ? totals.calc : null;
+
+  return (
+    <div className="grid gap-6 md:grid-cols-[1fr_340px] lg:grid-cols-[1fr_380px]">
+      {cameraOpen && (
+        <CameraScanner onCode={onCameraCode} onClose={() => setCameraOpen(false)} />
+      )}
+      <div className="space-y-5">
+        {error && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 font-medium text-destructive">
+            {error}
+          </p>
+        )}
+
+        {/* Scan */}
+        <form onSubmit={onScan} role="search" aria-label="Scan an item" className="space-y-2">
+          <div className="flex gap-2">
+            <Input
+              ref={scanRef}
+              value={scan}
+              onChange={(e) => setScan(e.target.value)}
+              placeholder="Scan barcode (F2)"
+              aria-label="Scan barcode"
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="characters"
+              className="h-14 flex-1 text-lg"
+            />
+            <Button type="submit" variant="outline" className="h-14 px-4" aria-label="Add scanned item">
+              <ScanBarcode className="size-6" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-14 px-4"
+              aria-label="Scan with camera"
+              onClick={() => setCameraOpen(true)}
+            >
+              <Camera className="size-6" />
+            </Button>
+          </div>
+          {scanMiss && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+              <p className="flex-1">No item has the code <span className="font-mono">{scanMiss}</span>.</p>
+              <Link href="/products/new" className="font-medium underline">Add product?</Link>
+            </div>
+          )}
+        </form>
+
+        {/* Search */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, size or colour"
+              aria-label="Search items"
+              className="h-12 pl-10 text-base"
+            />
+          </div>
+          {results.length > 0 && (
+            <ul className="divide-y rounded-xl border">
+              {results.map((r) => (
+                <li key={r.variantId}>
+                  <button type="button" onClick={() => addVariant(r)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{[r.productName, r.color, r.size].filter(Boolean).join(" · ")}</span>
+                      <span className="block font-mono text-xs text-muted-foreground">{r.sku}</span>
+                    </span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      {inr(Number(r.sellingPrice) * 100)}
+                      <span className="block text-xs text-muted-foreground">{r.stockQty} pcs</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Cart */}
+        <section aria-label="Items in this bill" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Items</h2>
+            <Button type="button" variant="ghost" className="h-10" onClick={addManual}>
+              <Plus className="size-5" /> Custom item
+            </Button>
+          </div>
+          {cart.length === 0 ? (
+            <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+              Scan an item, or search for one above.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {cart.map((l, idx) => {
+                const line = calc?.lines[idx];
+                return (
+                  <li key={l.key} className="space-y-3 rounded-xl border bg-card p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        {l.variantId ? (
+                          <p className="font-medium">{l.itemName}</p>
+                        ) : (
+                          <Input
+                            aria-label="Custom item name"
+                            value={l.itemName}
+                            onChange={(e) => updateLine(l.key, { itemName: e.target.value })}
+                            className="h-11 text-base"
+                            placeholder="Hamper, bouquet, …"
+                          />
+                        )}
+                        {l.sku && <p className="font-mono text-xs text-muted-foreground">{l.sku}</p>}
+                      </div>
+                      <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove ${l.itemName}`} onClick={() => removeLine(l.key)}>
+                        <Trash2 className="size-5" />
+                      </Button>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="flex items-center gap-1">
+                        <Button type="button" variant="outline" className="size-12" aria-label="One less" onClick={() => updateLine(l.key, { qty: Math.max(1, l.qty - 1) })}>
+                          <Minus className="size-5" />
+                        </Button>
+                        <span className="w-12 text-center text-xl font-semibold tabular-nums">{l.qty}</span>
+                        <Button type="button" variant="outline" className="size-12" aria-label="One more" onClick={() => updateLine(l.key, { qty: l.qty + 1 })}>
+                          <Plus className="size-5" />
+                        </Button>
+                      </div>
+                      <LabeledInput label="Rate ₹" value={l.rate} onChange={(v) => updateLine(l.key, { rate: v })} inputMode="decimal" className="w-28" />
+                      <div className="space-y-1">
+                        <span className="text-sm text-muted-foreground">Discount</span>
+                        <div className="flex items-center gap-2">
+                          <Toggle2 value={l.discountType} onChange={(t) => updateLine(l.key, { discountType: t })} />
+                          <Input
+                            aria-label={`Discount for ${l.itemName}`}
+                            value={l.discountValue}
+                            onChange={(e) => updateLine(l.key, { discountValue: e.target.value })}
+                            inputMode="decimal"
+                            placeholder="0"
+                            className="h-12 w-24 text-base"
+                          />
+                        </div>
+                      </div>
+                      <div className="ml-auto text-right">
+                        <p className="text-sm text-muted-foreground">Line total</p>
+                        <p className="text-lg font-semibold tabular-nums">{line ? inr(line.lineTotal) : "—"}</p>
+                      </div>
+                    </div>
+                    {l.mrp && Number(l.mrp) > Number(l.rate || 0) && (
+                      <p className="text-sm text-muted-foreground">MRP ₹{l.mrp}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Side panel: customer, bill discount, payment, totals */}
+      <aside className="space-y-5 md:sticky md:top-6 md:self-start">
+        <section aria-label="Customer" className="space-y-3 rounded-xl border bg-card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Customer</h2>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4" checked={walkIn} onChange={(e) => {
+                setWalkIn(e.target.checked);
+                if (e.target.checked) {
+                  setPhone("");
+                  setCustomerName("");
+                  setLookup(null);
+                  latestPhone.current = "";
+                }
+              }} />
+              Walk-in
+            </label>
+          </div>
+          <Input
+            ref={phoneRef}
+            aria-label="Customer phone"
+            value={phone}
+            onChange={(e) => onPhoneChange(e.target.value)}
+            placeholder="Phone (F4)"
+            inputMode="tel"
+            disabled={walkIn}
+            className="h-12 text-base"
+          />
+          <Input
+            aria-label="Customer name"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder={lookup?.found ? "Name" : "Name (for a new customer)"}
+            disabled={walkIn}
+            className="h-12 text-base"
+          />
+          {lookup?.found && (
+            <p className="text-sm text-muted-foreground">
+              {lookup.billCount} earlier bill{lookup.billCount === 1 ? "" : "s"} · spent {inr(Number(lookup.totalSpent) * 100)}
+              {lookup.lastVisit && ` · last visit ${new Date(lookup.lastVisit).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}`}
+            </p>
+          )}
+          {lookup && !lookup.found && <p className="text-sm text-muted-foreground">New customer. Add their name.</p>}
+        </section>
+
+        <section aria-label="Bill discount" className="space-y-2 rounded-xl border bg-card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Bill discount</h2>
+            <Toggle2 value={billDiscountType} onChange={(t) => t && setBillDiscountType(t)} />
+          </div>
+          <Input
+            aria-label="Bill discount value"
+            value={billDiscountValue}
+            onChange={(e) => setBillDiscountValue(e.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+            className="h-12 text-base"
+          />
+        </section>
+
+        <section aria-label="Payment" className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="text-base font-semibold">Payment</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {(["cash", "upi", "card"] as const).map((m) => (
+              <Button
+                key={m}
+                type="button"
+                variant={payment === m ? "default" : "outline"}
+                aria-pressed={payment === m}
+                className="h-14 text-base uppercase"
+                onClick={() => setPayment(m)}
+              >
+                {m}
+              </Button>
+            ))}
+          </div>
+        </section>
+
+        {/* Totals: desktop side panel. Phones use the bottom bar below. */}
+        <section aria-label="Totals" className="hidden space-y-3 rounded-xl border bg-background p-4 shadow-sm md:block">
+          {calc ? (
+            <dl className="space-y-1 text-base">
+              <Row k="Subtotal" v={inr(calc.subtotal)} />
+              {calc.billDiscountAmount > 0 && <Row k="Bill discount" v={`− ${inr(calc.billDiscountAmount)}`} />}
+              {calc.roundOff !== 0 && <Row k="Round off" v={calc.roundOff > 0 ? `+ ${inr(calc.roundOff)}` : `− ${inr(-calc.roundOff)}`} />}
+              {calc.saved > 0 && <Row k="You saved" v={inr(calc.saved)} accent />}
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">{totals.ok === false && totals.error ? totals.error : "Totals appear here."}</p>
+          )}
+          <div className="flex items-end justify-between border-t pt-3">
+            <span className="text-base font-medium">Grand total</span>
+            <span className="text-3xl font-semibold tabular-nums">{calc ? inr(calc.grandTotal) : "₹0.00"}</span>
+          </div>
+          <Button type="button" className="h-14 w-full text-lg" disabled={saving || cart.length === 0 || !calc} onClick={save}>
+            {saving ? "Saving…" : "Save bill (F8)"}
+          </Button>
+        </section>
+      </aside>
+
+      {/* Phone: grand total and Save stay visible above the bottom tabs */}
+      <div className="fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t bg-background/95 p-3 backdrop-blur md:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">Grand total</p>
+          <p className="text-2xl font-semibold tabular-nums">{calc ? inr(calc.grandTotal) : "₹0.00"}</p>
+        </div>
+        <Button type="button" className="h-14 px-5 text-base" disabled={saving || cart.length === 0 || !calc} onClick={save}>
+          {saving ? "Saving…" : "Save bill"}
+        </Button>
+      </div>
+      <div className="h-36 md:hidden" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Loaded only when the camera button is pressed, so the zxing code stays out of the first load. */
+const CameraScanner = dynamic(() => import("./camera-scanner").then((m) => m.CameraScanner), {
+  ssr: false,
+  loading: () => <p className="p-4">Opening camera…</p>,
+});
+
+function Row({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className={`tabular-nums ${accent ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}`}>{v}</dd>
+    </div>
+  );
+}
+
+function Toggle2({ value, onChange }: { value: "amount" | "percent" | null; onChange: (t: "amount" | "percent") => void }) {
+  return (
+    <div role="group" aria-label="Discount type" className="inline-flex overflow-hidden rounded-lg border">
+      {(["amount", "percent"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={value === t}
+          onClick={() => onChange(t)}
+          className={`h-12 w-12 text-base font-medium ${value === t ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+        >
+          {t === "amount" ? "₹" : "%"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LabeledInput({
+  label,
+  value,
+  onChange,
+  inputMode,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  className?: string;
+}) {
+  return (
+    <div className={`space-y-1 ${className ?? ""}`}>
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <Input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} inputMode={inputMode} className="h-12 text-base" />
+    </div>
+  );
+}

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { ComingSoon, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { BillScreen } from "./_components/bill-screen";
 
 export const metadata: Metadata = { title: "New Bill" };
 
-export default function Page() {
+export default function NewBillPage() {
   return (
     <>
-      <PageHeader title="New Bill" description="Scan or search items to start a bill." />
-      <ComingSoon phase="Phase 2">Scan box, camera scan, cart, customer lookup and Save Bill.</ComingSoon>
+      <div className="mb-4 md:mb-6">
+        <PageHeader title="New Bill" description="Scan or search items, then save." />
+      </div>
+      <BillScreen />
     </>
   );
 }

@@ -5,6 +5,28 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 2: billing (autonomous)
+
+- Rules confirmed by the owner: grand total rounds to the nearest rupee, half up; % discount per
+  line rounded to the paisa, half up; discounts capped, negative input refused. See docs/phase-2-plan.md.
+- Calculation: `src/lib/billing/money.ts` and `calc.ts` (integer paise, pure). `verify-totals.ts`
+  checks the totals on screen against the server's own calculation before saving.
+- Server: `saveBill` (app/(app)/_actions/billing.ts) recalculates, refuses changed totals, then calls
+  `create_invoice`. Negative stock is returned as a warning, not an error. Phone is normalised.
+- New Bill screen (`/`): scan box (exact code + Enter), search, camera button (zxing, loaded only when
+  used), cart with qty, rate, item discount ₹/%, custom items, customer by phone with history,
+  walk-in, bill discount, payment, live totals, Save. Phone: totals and Save in a bottom bar.
+  Shortcuts F2, F4, F8, Esc. Success screen with PDF / WhatsApp / Print marked Phase 3.
+- Verified: `scripts/verify.sh` passes: typecheck, lint, 43 unit, 55 e2e (desktop + Pixel 7),
+  including a real-database test of create_invoice and cancel_invoice (e2e/db-billing.spec.ts).
+- Worker bundle: 1.85 MB gzip (free plan limit 3 MB).
+- features.json: P2-01, P2-03..P2-07 passing. P2-02 NOT passing until the camera is checked on
+  an Android phone over HTTPS.
+- Known limits: a double-click on Save is blocked by the button, not by the database (a bill save is
+  not idempotent yet). Dev-only: first use of each server action compiles, which can slow the first
+  customer lookup.
+- Next: Phase 3 (PDF, bill link, WhatsApp, print) after the user confirms Phase 2 on a phone.
+
 ## 2026-12-01 · Phase 1 (part 3): stock history, labels, shop settings, acceptance
 
 - Stock history on the edit page (`?history=<variant>`): every movement, newest first, Asia/Kolkata

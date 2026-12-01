@@ -1,6 +1,6 @@
 {
   "_rules": "One feature at a time, in order, within the current phase. Only change `passes` and `notes`. Never delete or reword features or steps. A feature passes only when every step is demonstrably true and scripts/verify.sh passes.",
-  "current_phase": 1,
+  "current_phase": 2,
   "features": [
     {
       "id": "P0-01",
@@ -192,8 +192,8 @@
         "Unit tests: % and ₹ item discounts, caps at gross, % and ₹ bill discount, cap at subtotal, round-off up and down, 'You saved' amount",
         "Same module is used by the New Bill screen and the saveBill Server Action"
       ],
-      "passes": false,
-      "notes": "Write the tests first"
+      "passes": true,
+      "notes": "src/lib/billing/calc.test.ts + money + verify-totals tests: rounding half up, % per line to the paisa, caps, round-off, 'You saved'. 43 unit tests pass."
     },
     {
       "id": "P2-02",
@@ -208,7 +208,7 @@
         "Camera scan button works on an Android phone over HTTPS"
       ],
       "passes": false,
-      "notes": ""
+      "notes": "Built: scan box (exact code + Enter), same item again = qty+1, unknown code shows Add product?, search by name/SKU/size/colour, camera button (zxing, loaded on demand). e2e covers the keyboard path. NOT yet checked: the camera on a real Android phone over HTTPS. User to confirm."
     },
     {
       "id": "P2-03",
@@ -220,8 +220,8 @@
         "Manual item: free-text name, rate, qty, no stock tracking",
         "Totals panel: sticky bottom on phone, right side on desktop, matches calc.ts"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: qty +/- , rate edit, item discount ₹ and %, custom item, remove line, totals. Live totals and 'Line total' shown per row."
     },
     {
       "id": "P2-04",
@@ -234,8 +234,8 @@
         "Walk-in option skips the customer",
         "Phone input accepts +91, spaces, leading 0 and stores 10 digits"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: +91 phone normalised, new customer asks for a name, known number fills name and shows bills and spent, walk-in clears the customer."
     },
     {
       "id": "P2-05",
@@ -249,8 +249,8 @@
         "Success screen with Send on WhatsApp, Download PDF, Print, New Bill (PDF/WhatsApp/Print may be placeholders until Phase 3)",
         "Negative stock after save shows a warning, not an error"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: bill and item discounts, payment, save recalculates on the server and refuses changed totals (unit-tested check), negative stock warning on success screen, round-off shown. PDF / WhatsApp / Print show as Phase 3."
     },
     {
       "id": "P2-06",
@@ -260,8 +260,8 @@
       "steps": [
         "F2 focuses scan, F4 focuses customer phone, F8 saves, Esc clears (with confirm if cart not empty)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e: F2 focuses scan, F4 focuses phone, F8 saves, Esc clears after confirm."
     },
     {
       "id": "P2-07",
@@ -273,8 +273,8 @@
         "Automated test against a real database covers create_invoice and cancel_invoice",
         "Covered by an e2e test"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/billing.spec.ts: 3 items + discounts + save: stock down, totals exact. e2e/db-billing.spec.ts: create_invoice saves and moves stock, bad totals refused with no stock change and no bill number used, negative stock allowed, cancel restores stock and cannot repeat."
     },
     {
       "id": "P3-01",
