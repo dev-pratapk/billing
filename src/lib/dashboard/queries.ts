@@ -5,7 +5,7 @@ import { istDayEnd, istDayStart } from "@/lib/billing/dates";
 import { getShopSettings } from "@/lib/shop/settings";
 
 /**
- * Dashboard numbers come from SQL aggregates (PROJECT.md, PLAN 6.6). Only paid bills count.
+ * Dashboard numbers come from SQL aggregates (CLAUDE.md, PLAN 6.6). Only paid bills count.
  * Business days are Asia/Kolkata. Money is returned as "1234.50" strings.
  */
 

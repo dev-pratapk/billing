@@ -102,17 +102,22 @@ E2E tests log in as `owner@vgr.test` / `test-pass-123` by default (override with
 `E2E_PASSWORD`). Create it on your **dev** database only:
 `pnpm seed:owner owner@vgr.test "VGR Owner" 'test-pass-123'`.
 
-## Building with coding assistant
+## Building with Claude Code
 
 | File | Purpose |
 |---|---|
-| `PROJECT.md` | Loaded every session: workflow, commands, conventions, gotchas. Keep under 200 lines |
+| `CLAUDE.md` | Loaded every session: workflow, commands, conventions, gotchas. Keep under 200 lines |
 | `PLAN.md` | Product spec and phases (source of truth for *what* to build) |
-| `docs/features.json` | Every feature with test steps and `passes: true/false`. assistant only flips `passes` |
+| `docs/features.json` | Every feature with test steps and `passes: true/false`. Claude only flips `passes` |
 | `docs/progress.md` | Session log, newest first. Read at the start of each session |
 | `docs/adr/` | Why key decisions were made |
+| `.claude/settings.json` | Permissions (secrets unreadable, deploy/migrate/push need approval) and hooks |
+| `.claude/hooks/` | eslint on every edited file; TypeScript must pass before a turn ends |
+| `.claude/rules/` | Rules that load only when Claude touches DB, server or billing code |
+| `.claude/skills/` | `/next-feature`, `/db-change`, `/deploy` |
+| `.claude/agents/spec-reviewer.md` | Read-only reviewer of changes against the spec |
 | `scripts/verify.sh` | Typecheck + lint + unit + e2e. Green = done |
 
-Typical session: start assistant in the repo → `/next-feature` → review its plan → let it build and
+Typical session: start Claude in the repo → `/next-feature` → review its plan → let it build and
 verify → ask the `spec-reviewer` agent for a review → it commits and logs progress → `/clear` before
-the next feature. Personal notes go in `PROJECT.local.md` (git-ignored).
+the next feature. Personal notes go in `CLAUDE.local.md` (git-ignored).

@@ -1,6 +1,6 @@
 # VGR Boutique – Billing & Inventory Web App: Build Plan
 
-Spec for building with coding assistant. Put this file in the repo root as `PLAN.md`, then build phase by phase.
+Spec for building with Claude Code. Put this file in the repo root as `PLAN.md`, then build phase by phase.
 
 **Architecture in one line:** one Next.js app (frontend and backend together) → Neon Postgres for data → Cloudflare Workers for hosting → Cloudflare R2 for files. There is no separate backend service.
 
@@ -266,7 +266,7 @@ round_off          = grand_total − after_discount
 - Meta charges per message. Check current pricing on Meta's site before enabling.
 - Keep the API token only as a Cloudflare secret (`wrangler secret put WHATSAPP_TOKEN`), never in client code.
 
-## 9. Build phases (give these to coding assistant one at a time)
+## 9. Build phases (give these to Claude Code one at a time)
 
 **Phase 0: Setup** ✅ done (see README.md for running it)
 - Next.js + TS + Tailwind + shadcn, OpenNext Cloudflare adapter + `wrangler.jsonc` (R2 binding `FILES`), Neon project with `main` and `dev` branches, Drizzle config + full schema migration from section 4 (including `create_invoice` and `cancel_invoice`), Better Auth with owner seed script, `requireUser()` helper, layout with sidebar (desktop) / bottom nav (mobile), PWA.
@@ -304,7 +304,7 @@ round_off          = grand_total − after_discount
 - WhatsApp opens the correct customer number (handle the +91, spaces, and leading 0 in input).
 - Run `opennextjs-cloudflare preview` locally before each deploy to catch Workers-only errors.
 
-## 11. First prompt to give coding assistant
+## 11. First prompt to give Claude Code
 
 ```
 Read PLAN.md fully. We are building the VGR Boutique billing & inventory web app

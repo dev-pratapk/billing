@@ -145,7 +145,8 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ## 2026-11-30 · Docs and workflow setup (before Phase 1)
 
-- Added PROJECT.md, docs/features.json (feature list with pass/fail), this log, ADRs in docs/adr/,
+- Added CLAUDE.md, docs/features.json (feature list with pass/fail), this log, ADRs in docs/adr/,
+  .claude/ settings, hooks, rules, skills (/next-feature, /db-change, /deploy) and the spec-reviewer agent.
 - Added Playwright e2e smoke tests (e2e/smoke.spec.ts) and scripts/verify.sh.
 - Verified: `scripts/verify.sh` passes (typecheck, lint, unit, 10 e2e tests on desktop + mobile).
 - Next: P1-01 Categories manager. Waiting for the user's go-ahead for Phase 1.
