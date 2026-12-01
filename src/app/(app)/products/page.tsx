@@ -6,11 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { listCategories, listProducts } from "@/lib/products/queries";
+import { getShopSettings } from "@/lib/shop/settings";
 
 export const metadata: Metadata = { title: "Products" };
 
-// Until Phase 1 P1-09 reads the shop setting, this is the default alert level.
-const DEFAULT_LOW_STOCK = 3;
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
 export default async function ProductsPage({
@@ -19,10 +18,12 @@ export default async function ProductsPage({
   searchParams: Promise<{ q?: string; category?: string }>;
 }) {
   const { q = "", category = "" } = await searchParams;
-  const [products, categories] = await Promise.all([
+  const [products, categories, shop] = await Promise.all([
     listProducts({ q, categoryId: category || undefined }),
     listCategories(),
+    getShopSettings(),
   ]);
+  const DEFAULT_LOW_STOCK = shop.lowStockDefault;
 
   return (
     <>

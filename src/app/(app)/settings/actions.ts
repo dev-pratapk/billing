@@ -1,6 +1,7 @@
 "use server";
 
 import { count, eq } from "drizzle-orm";
+import { shopSettingsInput } from "@/lib/shop/settings";
 import { revalidatePath } from "next/cache";
 import { getDb, dbErrorMessage, schema } from "@/db";
 import { requireUserOrThrow } from "@/lib/session";
@@ -56,6 +57,49 @@ export async function deleteCategory(id: string): Promise<ActionResult> {
   try {
     await db().delete(schema.categories).where(eq(schema.categories.id, id));
     refresh();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: dbErrorMessage(err) };
+  }
+}
+
+/**
+ * Saves the shop details. The bill prefix only changes the prefix of future bills; the number
+ * counter (settings.last_invoice_seq) is never touched here.
+ */
+export async function saveShopSettings(input: {
+  shopName: string;
+  address: string;
+  phone1: string;
+  phone2: string;
+  billPrefix: string;
+  billFooter: string;
+  whatsappTemplate: string;
+  lowStockDefault: string;
+}): Promise<ActionResult> {
+  await requireUserOrThrow();
+  const parsed = shopSettingsInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  }
+  const s = parsed.data;
+  try {
+    await db()
+      .update(schema.settings)
+      .set({
+        shopName: s.shopName,
+        address: s.address,
+        phone1: s.phone1,
+        phone2: s.phone2,
+        billPrefix: s.billPrefix,
+        billFooter: s.billFooter,
+        whatsappTemplate: s.whatsappTemplate,
+        lowStockDefault: s.lowStockDefault,
+      })
+      .where(eq(schema.settings.id, 1));
+    revalidatePath("/settings");
+    revalidatePath("/products");
+    revalidatePath("/products/labels");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: dbErrorMessage(err) };

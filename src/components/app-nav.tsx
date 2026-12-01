@@ -24,7 +24,7 @@ export function Sidebar({ userName }: { userName: string }) {
   const pathname = usePathname();
   const logout = useLogout();
   return (
-    <aside className="hidden md:flex md:w-60 md:flex-col md:border-r md:bg-muted/30 md:fixed md:inset-y-0">
+    <aside className="hidden print:hidden md:flex md:w-60 md:flex-col md:border-r md:bg-muted/30 md:fixed md:inset-y-0">
       <div className="px-5 py-5 border-b">
         <p className="text-lg font-semibold text-primary">VGR Boutique</p>
         <p className="text-sm text-muted-foreground">Billing & Stock</p>
@@ -64,7 +64,7 @@ export function Sidebar({ userName }: { userName: string }) {
 export function MobileTopBar() {
   const logout = useLogout();
   return (
-    <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 backdrop-blur px-4 h-14 pt-[env(safe-area-inset-top)]">
+    <header className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 backdrop-blur px-4 h-14 pt-[env(safe-area-inset-top)]">
       <p className="text-lg font-semibold text-primary">VGR Boutique</p>
       <div className="flex items-center gap-1">
         <Link href="/settings" aria-label="Settings" className="p-3 rounded-lg hover:bg-muted">
@@ -81,7 +81,7 @@ export function MobileTopBar() {
 export function BottomNav() {
   const pathname = usePathname();
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
+    <nav className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]">
       <ul className="grid grid-cols-5">
         {navItems
           .filter((i) => i.mobile)

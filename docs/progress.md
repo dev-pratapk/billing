@@ -5,6 +5,24 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Phase 1 (part 3): stock history, labels, shop settings, acceptance
+
+- Stock history on the edit page (`?history=<variant>`): every movement, newest first, Asia/Kolkata
+  time, user, bill number, running balance. Shows a warning if the balance does not match stock_qty.
+- Labels page /products/labels: pick items and copies; A4 65-up (38.1 × 21.2 mm) and 50 × 25 mm
+  thermal. CODE128 barcode per label (jsbarcode). Print-only CSS, app chrome hidden when printing.
+  Fixed on the way: app wrapper min-height and page header pushed sheets onto extra pages.
+- Shop settings: name, address, phones (normalised to 10 digits in `src/lib/phone.ts`), bill prefix,
+  footer, WhatsApp template (must keep {bill_link}), default low-stock alert. Products page reads the
+  low-stock default from settings now.
+- Verified: `scripts/verify.sh` passes: typecheck, lint, 18 unit (incl. phone), 38 e2e (desktop + Pixel 7).
+  Label PDF: 65 labels = 1 page, 66 = 2 pages (asserted in e2e).
+- features.json: P1-07 and P1-10 passing. P1-08 and P1-09 NOT passing yet:
+  - P1-08 needs a real scanner read of a printed label and a thermal printer check.
+  - P1-09 needs logo upload to R2 (check on deployed Worker) and the bill-prefix rule (Phase 2).
+- Next: Phase 2 (billing) once the user confirms the open items and the round-off / discount rules.
+  Phase 2 needs `calc.ts` tests first (PLAN.md section 5).
+
 ## 2026-12-01 · Phase 1 (part 2): edit product, stock in and adjustments
 
 - Migration 0003_update_product.sql: `update_product`. Edits name, category, prices, size, colour,

@@ -19,7 +19,7 @@ test.describe("P1-01 categories manager", () => {
 
     await page.getByRole("button", { name: `Rename ${name}` }).click();
     await page.getByLabel(`New name for ${name}`).fill(`${name} R`);
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(`${name} R`, { exact: true })).toBeVisible();
 
     // An unused category can be deleted

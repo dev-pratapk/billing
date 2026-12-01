@@ -140,8 +140,8 @@
         "Shows every movement, newest first: date (Asia/Kolkata), type, qty change, note, bill no. link if any, user",
         "Running balance matches current stock_qty"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/phase1-rest.spec.ts: movements newest first, running balance ends at stock, no mismatch badge. Bill number shown as text, not a link yet (bills page is Phase 4)."
     },
     {
       "id": "P1-08",
@@ -155,7 +155,7 @@
         "Printed barcode scans back to the right variant with a hardware scanner"
       ],
       "passes": false,
-      "notes": "Last step needs the real scanner: ask the user to confirm"
+      "notes": "Checked on screen and in a generated A4 PDF (66 labels = 2 sheets, one barcode per label, correct SKU). NOT yet checked: the thermal 50x25 layout on a real printer, and that a printed barcode scans back with a real scanner. User to confirm both."
     },
     {
       "id": "P1-09",
@@ -168,7 +168,7 @@
         "Bill prefix change applies to the next bill only"
       ],
       "passes": false,
-      "notes": ""
+      "notes": "Shop details, phone normalising, low-stock default: e2e. NOT done: logo upload to R2 (check on the deployed Worker), and 'bill prefix applies to next bill only' (needs bills, Phase 2)."
     },
     {
       "id": "P1-10",
@@ -179,8 +179,8 @@
         "Add a saree with 3 colours, print its labels, and stock shows correctly",
         "Covered by an e2e test"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "e2e/phase1-acceptance.spec.ts: saree with 3 colours, stock 10 on list, 2 labels per colour with the right SKUs, stock unchanged after printing. Phase is complete when P1-08 and P1-09 are confirmed."
     },
     {
       "id": "P2-01",
