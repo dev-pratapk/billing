@@ -97,11 +97,17 @@ Run `pnpm preview` before every deploy: some bugs only show up in the Workers ru
 `getDb()` also accepts a local Postgres URL (`postgresql://user:pass@localhost:5432/db`) and then uses
 the `pg` driver. Handy offline; Neon is what runs in production.
 
-## Local test owner
+## Tests
 
-E2E tests log in as `owner@vgr.test` / `test-pass-123` by default (override with `E2E_EMAIL`,
-`E2E_PASSWORD`). Create it on your **dev** database only:
-`pnpm seed:owner owner@vgr.test "VGR Owner" 'test-pass-123'`.
+- `scripts/verify.sh` runs typecheck, lint, unit tests and the end-to-end tests. `--fast` skips e2e.
+- **End-to-end tests use their own database** (ADR 0014). Copy `.env.e2e.example` to `.env.e2e` and set
+  `E2E_DATABASE_URL` to a database whose name ends in `_e2e` (local Postgres, or a Neon branch made only
+  for tests). Each run recreates it, starts a test server on port 3100 and stops it afterwards, so your
+  `pnpm dev` and dev data are not touched. `scripts/e2e-db.sh` does just the reset.
+- Without `.env.e2e`, verify runs e2e against the app you started (`pnpm dev`), which adds test data to
+  your dev database. Tests log in as `owner@vgr.test` / `test-pass-123` (override with `E2E_EMAIL`,
+  `E2E_PASSWORD`); create it on the **dev** database only:
+  `pnpm seed:owner owner@vgr.test "VGR Owner" 'test-pass-123'`.
 
 ## Building with Claude Code
 

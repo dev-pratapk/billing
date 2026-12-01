@@ -9,6 +9,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-e2e/**", // test server build folder (ADR 0014)
     "out/**",
     "build/**",
     "next-env.d.ts",

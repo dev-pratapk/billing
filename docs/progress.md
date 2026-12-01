@@ -5,6 +5,13 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-01 · Separate test database (ADR 0014)
+
+- scripts/e2e-db.sh recreates the `_e2e` test database (refuses other names), migrates, seeds the owner.
+- scripts/verify.sh: with .env.e2e it runs e2e on a fresh test database and its own server on :3100
+  (NEXT_DIST_DIR=.next-e2e, BETTER_AUTH_URL for that port), then stops it. Dev data is untouched.
+- Docs: README "Tests", CLAUDE.md commands and gotchas.
+
 ## 2026-12-01 · Staff logins and roles (P6-04, ADR 0013)
 
 - user.role (owner/staff) and user.active (migration 0009; existing logins became owners).

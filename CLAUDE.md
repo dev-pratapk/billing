@@ -25,7 +25,8 @@ with a barcode scanner and on Android phones. Spec: @PLAN.md. Decisions and thei
 - Typecheck: `pnpm typecheck` · Lint: `pnpm lint` · Unit tests: `pnpm test`
 - One unit test file: `pnpm vitest run src/lib/billing/calc.test.ts`
 - E2E (app must be running): `pnpm test:e2e` · one file: `pnpm test:e2e e2e/smoke.spec.ts`
-- Everything: `scripts/verify.sh` (`--fast` skips e2e)
+- Everything: `scripts/verify.sh` (`--fast` skips e2e). With `.env.e2e` it uses a fresh `_e2e` test
+  database and its own server on :3100 (ADR 0014); tests must create the data they need.
 - Schema change: edit `src/db/schema.ts` → `pnpm db:generate --name <what>` → `pnpm db:migrate`
   (procedure: `/db-change` skill)
 - Owner login for local/e2e: `pnpm seed:owner owner@vgr.test "VGR Owner" 'test-pass-123'`
@@ -55,7 +56,8 @@ with a barcode scanner and on Android phones. Spec: @PLAN.md. Decisions and thei
 - R2 is reached through the binding: `getCloudflareContext().env.FILES`, not S3 keys.
 - Bill numbers come only from `create_invoice` (gapless counter). Never generate them in TS.
 - Stock may go negative by design. Never block a sale for stock.
-- Bills are never deleted; cancel via `cancel_invoice`.
+- Bills are never deleted; cancel via `cancel_invoice`. A bill with returns can't be cancelled (ADR 0008).
+- Owner-only work checks the role on the server: `requireOwner()` / `requireOwnerOrThrow()` (ADR 0013).
 - `.env.local` and `.dev.vars` hold secrets: don't read or print them. Use `.env.example`.
 - Local DB here may be plain Postgres on localhost (`pg` driver path in `getDb()`); production is Neon.
 - Worker bundle was 1.88 MB gzip at Phase 0 (free-plan limit 3 MB). Check with
