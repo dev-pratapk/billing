@@ -2,14 +2,15 @@
 
 /**
  * What happens after Save on this device (ADR 0018): print on the counter printer and/or send on
- * WhatsApp, automatically. Remembered per device in localStorage.
+ * WhatsApp, automatically. Remembered per device in localStorage. Bills from New Bill always print
+ * on the 80 mm counter printer; A4 is only on the bill page.
  */
 
-export type AfterSave = { print: boolean; size: "thermal80" | "a4"; whatsapp: boolean };
+export type AfterSave = { print: boolean; whatsapp: boolean };
 
 const KEY = "vgr-after-save";
 const EVENT = "vgr-after-save-change";
-const DEFAULT: AfterSave = { print: false, size: "thermal80", whatsapp: true };
+const DEFAULT: AfterSave = { print: false, whatsapp: true };
 
 let cacheRaw: string | null | undefined;
 let cache: AfterSave = DEFAULT;
@@ -27,7 +28,6 @@ export function afterSaveSnapshot(): AfterSave {
     const v = JSON.parse(raw ?? "null") as Partial<AfterSave> | null;
     cache = {
       print: typeof v?.print === "boolean" ? v.print : DEFAULT.print,
-      size: v?.size === "a4" ? "a4" : "thermal80",
       whatsapp: typeof v?.whatsapp === "boolean" ? v.whatsapp : DEFAULT.whatsapp,
     };
   } catch {

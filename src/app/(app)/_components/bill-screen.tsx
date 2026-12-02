@@ -150,6 +150,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   // An offline bill being printed on this laptop (through the offline screen's cached code)
   const [offlinePrint, setOfflinePrint] = useState<{ bill: OfflineBill; size: "a4" | "thermal80" } | null>(null);
   const after = useSyncExternalStore(subscribeAfterSave, afterSaveSnapshot, afterSaveServerSnapshot);
+  // Print tick for this bill only, once someone taps it. Until then: ticked when the bill has no
+  // customer phone (nothing goes on WhatsApp, so the customer needs paper), else the device setting.
+  const [printOverride, setPrintOverride] = useState<boolean | null>(null);
   const [saving, startSave] = useTransition();
   const [cameraOpen, setCameraOpen] = useState(false);
   const [, startScan] = useTransition();
@@ -175,6 +178,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       return { ok: false as const, error: err instanceof Error ? err.message : "Check the bill" };
     }
   }, [cart, billDiscountType, billDiscountValue]);
+
+  const noPhone = exchange ? !exchange.customer : walkIn || !normalisePhone(phone.trim());
+  const printOn = printOverride ?? (noPhone ? true : after.print);
 
   /** Looks up the customer once 10 digits are typed. Only the latest number's answer is used. */
   function onPhoneChange(value: string) {
@@ -334,6 +340,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     setPayment("cash");
     setSplit({ cash: "", upi: "", card: "" });
     setError(null);
+    setPrintOverride(null);
     setClientId(crypto.randomUUID());
     scanRef.current?.focus();
   }
@@ -474,13 +481,13 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             grandTotal: calc.grandTotal,
           }));
           // Printed here and now, like online bills (ADR 0019)
-          if (after.print) setOfflinePrint({ bill, size: after.size });
+          if (printOn) setOfflinePrint({ bill, size: "thermal80" });
           setLastBill({
             invoiceId: null,
             invoiceNo: bill.invoiceNo,
             grandTotal: bill.grandTotal,
             offline: true,
-            printed: after.print ? "queued" : null,
+            printed: printOn ? "queued" : null,
             whatsapp: Boolean(bill.send?.whatsapp),
             noPhoneForWhatsApp: after.whatsapp && !phoneSaved,
             negativeStock: [],
@@ -510,7 +517,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         return setError("Could not reach the server. Check the internet and tap Save again.");
       }
       if (!res.ok) return setError(res.error);
-      const job = { invoiceId: res.invoiceId, invoiceNo: res.invoiceNo, print: after.print ? after.size : null, thenHome: Boolean(exchange) };
+      const job = { invoiceId: res.invoiceId, invoiceNo: res.invoiceNo, print: printOn ? ("thermal80" as const) : null, thenHome: Boolean(exchange) };
       setAfterJobs((js) => [...js, job]);
       if (exchange && "difference" in res) {
         // Back to a new bill once the exchange bill is printed and stored
@@ -524,7 +531,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         invoiceNo: res.invoiceNo,
         grandTotal: Math.round(Number(res.grandTotal) * 100),
         offline: false,
-        printed: after.print ? "queued" : null,
+        printed: printOn ? "queued" : null,
         whatsapp: Boolean(res.queued?.whatsapp),
         noPhoneForWhatsApp: after.whatsapp && !res.queued?.whatsapp,
         negativeStock: res.negativeStock,
@@ -543,11 +550,11 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const canSave = !saving && cart.length > 0 && Boolean(calc) && (!exchange || credit > 0);
 
   return (
-    <div className="grid gap-6 md:grid-cols-[1fr_340px] lg:grid-cols-[1fr_380px]">
+    <div className="grid gap-4 md:grid-cols-[1fr_320px] lg:grid-cols-[1fr_340px]">
       {cameraOpen && (
         <CameraScanner onCode={onCameraCode} onClose={() => setCameraOpen(false)} />
       )}
-      <div className="space-y-5">
+      <div className="space-y-3">
         {lastBill && <LastBillStrip bill={lastBill} onClose={() => setLastBill(null)} />}
         {afterJobs.map((j) => (
           <AfterSaveLazy
@@ -622,19 +629,19 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
               autoFocus
               autoComplete="off"
               autoCapitalize="characters"
-              className="h-14 flex-1 text-lg"
+              className="h-11 flex-1 text-base"
             />
-            <Button type="submit" variant="outline" className="h-14 px-4" aria-label="Add scanned item">
-              <ScanBarcode className="size-6" />
+            <Button type="submit" variant="outline" className="h-11 px-3" aria-label="Add scanned item">
+              <ScanBarcode className="size-5" />
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="h-14 px-4"
+              className="h-11 px-3"
               aria-label="Scan with camera"
               onClick={() => setCameraOpen(true)}
             >
-              <Camera className="size-6" />
+              <Camera className="size-5" />
             </Button>
           </div>
           {scanMiss && (
@@ -654,14 +661,14 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, size or colour"
               aria-label="Search items"
-              className="h-12 pl-10 text-base"
+              className="h-10 pl-10 text-base"
             />
           </div>
           {results.length > 0 && (
             <ul className="divide-y rounded-xl border">
               {results.map((r) => (
                 <li key={r.variantId}>
-                  <button type="button" onClick={() => addVariant(r)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted">
+                  <button type="button" onClick={() => addVariant(r)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted">
                     {r.imageKey && r.productId && (
                       // eslint-disable-next-line @next/next/no-img-element -- private image from our own route
                       <img src={`/api/products/${r.productId}/photo?v=${encodeURIComponent(r.imageKey)}`} alt="" loading="lazy" className="size-10 shrink-0 rounded-md border object-cover" />
@@ -682,12 +689,12 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         </div>
 
         {/* Cart */}
-        <section aria-label="Items in this bill" className="space-y-3">
+        <section aria-label="Items in this bill" className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Items</h2>
+            <h2 className="text-base font-semibold">Items</h2>
             <div className="flex flex-wrap justify-end gap-1">
               {!exchange && held.length > 0 && (
-                <Button type="button" variant={showHeld ? "secondary" : "outline"} className="h-10" aria-expanded={showHeld} onClick={() => setShowHeld((v) => !v)}>
+                <Button type="button" variant={showHeld ? "secondary" : "outline"} className="h-9" aria-expanded={showHeld} onClick={() => setShowHeld((v) => !v)}>
                   Held ({held.length})
                 </Button>
               )}
@@ -695,7 +702,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-10"
+                  className="h-9"
                   onClick={() => {
                     if (hold()) toast.success("Bill held on this device. Tap Held to bring it back.");
                   }}
@@ -703,7 +710,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                   <Pause className="size-5" /> Hold
                 </Button>
               )}
-              <Button type="button" variant="ghost" className="h-10" onClick={addManual}>
+              <Button type="button" variant="ghost" className="h-9" onClick={addManual}>
                 <Plus className="size-5" /> Custom item
               </Button>
             </div>
@@ -735,15 +742,15 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             </ul>
           )}
           {cart.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+            <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
               Scan an item, or search for one above.
             </p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {cart.map((l, idx) => {
                 const line = calc?.lines[idx];
                 return (
-                  <li key={l.key} className="space-y-3 rounded-xl border bg-card p-4">
+                  <li key={l.key} className="space-y-2 rounded-xl border bg-card p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         {l.variantId ? (
@@ -753,30 +760,30 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                             aria-label="Custom item name"
                             value={l.itemName}
                             onChange={(e) => updateLine(l.key, { itemName: e.target.value })}
-                            className="h-11 text-base"
+                            className="h-10 text-base"
                             placeholder="Hamper, bouquet, …"
                           />
                         )}
                         {l.sku && <p className="font-mono text-xs text-muted-foreground">{l.sku}</p>}
                       </div>
-                      <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove ${l.itemName}`} onClick={() => removeLine(l.key)}>
+                      <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${l.itemName}`} onClick={() => removeLine(l.key)}>
                         <Trash2 className="size-5" />
                       </Button>
                     </div>
 
-                    <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex flex-wrap items-end gap-2">
                       <div className="flex items-center gap-1">
-                        <Button type="button" variant="outline" className="size-12" aria-label="One less" onClick={() => updateLine(l.key, { qty: Math.max(1, l.qty - 1) })}>
+                        <Button type="button" variant="outline" className="size-10" aria-label="One less" onClick={() => updateLine(l.key, { qty: Math.max(1, l.qty - 1) })}>
                           <Minus className="size-5" />
                         </Button>
-                        <span className="w-12 text-center text-xl font-semibold tabular-nums">{l.qty}</span>
-                        <Button type="button" variant="outline" className="size-12" aria-label="One more" onClick={() => updateLine(l.key, { qty: l.qty + 1 })}>
+                        <span className="w-9 text-center text-lg font-semibold tabular-nums">{l.qty}</span>
+                        <Button type="button" variant="outline" className="size-10" aria-label="One more" onClick={() => updateLine(l.key, { qty: l.qty + 1 })}>
                           <Plus className="size-5" />
                         </Button>
                       </div>
-                      <LabeledInput label="Rate ₹" value={l.rate} onChange={(v) => updateLine(l.key, { rate: v })} inputMode="decimal" className="w-28" />
+                      <LabeledInput label="Rate ₹" value={l.rate} onChange={(v) => updateLine(l.key, { rate: v })} inputMode="decimal" className="w-24" />
                       <div className="space-y-1">
-                        <span className="text-sm text-muted-foreground">Discount</span>
+                        <span className="text-xs text-muted-foreground">Discount</span>
                         <div className="flex items-center gap-2">
                           <Toggle2 value={l.discountType} onChange={(t) => updateLine(l.key, { discountType: t })} />
                           <Input
@@ -785,17 +792,17 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                             onChange={(e) => updateLine(l.key, { discountValue: e.target.value })}
                             inputMode="decimal"
                             placeholder="0"
-                            className="h-12 w-24 text-base"
+                            className="h-10 w-20 text-base"
                           />
                         </div>
                       </div>
                       <div className="ml-auto text-right">
-                        <p className="text-sm text-muted-foreground">Line total</p>
+                        <p className="text-xs text-muted-foreground">Line total</p>
                         <p className="text-lg font-semibold tabular-nums">{line ? inr(line.lineTotal) : "—"}</p>
                       </div>
                     </div>
                     {l.mrp && Number(l.mrp) > Number(l.rate || 0) && (
-                      <p className="text-sm text-muted-foreground">MRP ₹{l.mrp}</p>
+                      <p className="text-xs text-muted-foreground">MRP ₹{l.mrp}</p>
                     )}
                   </li>
                 );
@@ -806,17 +813,17 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       </div>
 
       {/* Side panel: customer, bill discount, payment, totals */}
-      <aside className="space-y-5 md:sticky md:top-6 md:self-start">
+      <aside className="space-y-3 md:sticky md:top-4 md:self-start">
         {exchange ? (
-          <section aria-label="Customer" className="space-y-1 rounded-xl border bg-card p-4">
-            <h2 className="text-lg font-semibold">Customer</h2>
+          <section aria-label="Customer" className="space-y-1 rounded-xl border bg-card p-3">
+            <h2 className="text-base font-semibold">Customer</h2>
             <p className="text-base">{exchange.customer ? `${exchange.customer.name ?? "No name"} · ${exchange.customer.phone}` : "Walk-in"}</p>
             <p className="text-sm text-muted-foreground">Same customer as {exchange.invoiceNo}.</p>
           </section>
         ) : (
-        <section aria-label="Customer" className="space-y-3 rounded-xl border bg-card p-4">
+        <section aria-label="Customer" className="space-y-2 rounded-xl border bg-card p-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Customer</h2>
+            <h2 className="text-base font-semibold">Customer</h2>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4" checked={walkIn} onChange={(e) => {
                 setWalkIn(e.target.checked);
@@ -838,7 +845,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             placeholder="Phone (F4)"
             inputMode="tel"
             disabled={walkIn}
-            className="h-12 text-base"
+            className="h-10 text-base"
           />
           <Input
             aria-label="Customer name"
@@ -846,7 +853,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder={lookup?.found ? "Name" : "Name (for a new customer)"}
             disabled={walkIn}
-            className="h-12 text-base"
+            className="h-10 text-base"
           />
           {lookup?.found && (
             <p className="text-sm text-muted-foreground">
@@ -858,22 +865,20 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
         </section>
         )}
 
-        <section aria-label="Bill discount" className="space-y-2 rounded-xl border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Bill discount</h2>
-            <Toggle2 value={billDiscountType} onChange={(t) => t && setBillDiscountType(t)} />
-          </div>
+        <section aria-label="Bill discount" className="flex items-center gap-2 rounded-xl border bg-card p-3">
+          <h2 className="flex-1 text-base font-semibold">Bill discount</h2>
+          <Toggle2 value={billDiscountType} onChange={(t) => t && setBillDiscountType(t)} />
           <Input
             aria-label="Bill discount value"
             value={billDiscountValue}
             onChange={(e) => setBillDiscountValue(e.target.value)}
             inputMode="decimal"
             placeholder="0"
-            className="h-12 text-base"
+            className="h-10 w-24 text-base"
           />
         </section>
 
-        <section aria-label="Payment" className="space-y-2 rounded-xl border bg-card p-4">
+        <section aria-label="Payment" className="space-y-2 rounded-xl border bg-card p-3">
           <h2 className="text-base font-semibold">{exchange ? (due >= 0 ? "Customer pays by" : "Give back by") : "Payment"}</h2>
           <div className={`grid gap-2 ${exchange ? "grid-cols-3" : "grid-cols-4"}`}>
             {(exchange ? (["cash", "upi", "card"] as const) : (["cash", "upi", "card", "mixed"] as const)).map((m) => (
@@ -882,7 +887,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                 type="button"
                 variant={payment === m ? "default" : "outline"}
                 aria-pressed={payment === m}
-                className="h-14 px-1 text-base uppercase"
+                className="h-10 px-1 text-sm uppercase"
                 onClick={() => setPayment(m)}
               >
                 {m === "mixed" ? "split" : m}
@@ -897,41 +902,35 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
           )}
         </section>
 
-        <section aria-label="After saving" className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="text-base font-semibold">After saving</h2>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex min-h-12 items-center gap-3 text-base">
-              <input type="checkbox" className="size-5 accent-primary" checked={after.print} onChange={(e) => setAfterSave({ print: e.target.checked })} />
-              Print bill
-            </label>
-            <div role="group" aria-label="Print size" className="inline-flex rounded-lg border p-0.5">
-              {(["thermal80", "a4"] as const).map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  aria-pressed={after.size === sz}
-                  disabled={!after.print}
-                  onClick={() => setAfterSave({ size: sz })}
-                  className={`h-10 rounded-md px-3 text-sm font-medium disabled:opacity-50 ${after.size === sz ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                >
-                  {sz === "a4" ? "A4" : "80 mm"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <label className="flex min-h-12 items-center gap-3 text-base">
-            <input type="checkbox" className="size-5 accent-primary" checked={after.whatsapp} onChange={(e) => setAfterSave({ whatsapp: e.target.checked })} />
+        <section aria-label="After saving" className="space-y-1 rounded-xl border bg-card px-3 py-2">
+          <div className="flex flex-wrap items-center gap-x-4">
+          <h2 className="text-sm font-semibold">After saving</h2>
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={printOn}
+              onChange={(e) => {
+                setPrintOverride(e.target.checked);
+                if (!noPhone) setAfterSave({ print: e.target.checked });
+              }}
+            />
+            Print bill
+          </label>
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" checked={after.whatsapp} onChange={(e) => setAfterSave({ whatsapp: e.target.checked })} />
             Send bill on WhatsApp
           </label>
+          </div>
           {after.whatsapp && !exchange && (walkIn || !normalisePhone(phone.trim())) && (
-            <p className="text-sm text-muted-foreground">Goes only when the bill has the customer&apos;s phone.</p>
+            <p className="text-xs text-muted-foreground">Goes only when the bill has the customer&apos;s phone.</p>
           )}
         </section>
 
         {/* Totals: desktop side panel. Phones use the bottom bar below. */}
-        <section aria-label="Totals" className="hidden space-y-3 rounded-xl border bg-background p-4 shadow-sm md:block">
+        <section aria-label="Totals" className="hidden space-y-2 rounded-xl border bg-background p-3 shadow-sm md:block">
           {calc ? (
-            <dl className="space-y-1 text-base">
+            <dl className="space-y-0.5 text-sm">
               <Row k="Subtotal" v={inr(calc.subtotal)} />
               {calc.billDiscountAmount > 0 && <Row k="Bill discount" v={`− ${inr(calc.billDiscountAmount)}`} />}
               {calc.roundOff !== 0 && <Row k="Round off" v={calc.roundOff > 0 ? `+ ${inr(calc.roundOff)}` : `− ${inr(-calc.roundOff)}`} />}
@@ -942,11 +941,11 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
           ) : (
             <p className="text-sm text-muted-foreground">{totals.ok === false && totals.error ? totals.error : "Totals appear here."}</p>
           )}
-          <div className="flex items-end justify-between border-t pt-3">
+          <div className="flex items-end justify-between border-t pt-2">
             <span className="text-base font-medium">{bigLabel}</span>
-            <span className="text-3xl font-semibold tabular-nums">{bigValue}</span>
+            <span className="text-2xl font-semibold tabular-nums">{bigValue}</span>
           </div>
-          <Button type="button" className="h-14 w-full text-lg" disabled={!canSave} onClick={save}>
+          <Button type="button" className="h-12 w-full text-base" disabled={!canSave} onClick={save}>
             {saving ? "Saving…" : `${saveLabel} (F8)`}
           </Button>
         </section>
@@ -994,7 +993,7 @@ function Toggle2({ value, onChange }: { value: "amount" | "percent" | null; onCh
           type="button"
           aria-pressed={value === t}
           onClick={() => onChange(t)}
-          className={`h-12 w-12 text-base font-medium ${value === t ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+          className={`h-10 w-10 text-sm font-medium ${value === t ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
         >
           {t === "amount" ? "₹" : "%"}
         </button>
@@ -1018,8 +1017,8 @@ function LabeledInput({
 }) {
   return (
     <div className={`space-y-1 ${className ?? ""}`}>
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <Input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} inputMode={inputMode} className="h-12 text-base" />
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <Input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} inputMode={inputMode} className="h-10 text-base" />
     </div>
   );
 }
@@ -1065,7 +1064,7 @@ function SplitInputs({ value, onChange, total }: { value: Record<PayMode, string
   const left = total - typed.reduce<number>((s, t) => s + (t ?? 0), 0);
   const empty = PAY_MODES.filter((m) => value[m].trim() === "");
   return (
-    <div className="space-y-2 border-t pt-3" role="group" aria-label="Split amounts">
+    <div className="space-y-2 border-t pt-2" role="group" aria-label="Split amounts">
       <div className="grid grid-cols-3 gap-2">
         {PAY_MODES.map((m) => (
           <div key={m} className="space-y-1">
@@ -1076,7 +1075,7 @@ function SplitInputs({ value, onChange, total }: { value: Record<PayMode, string
               onChange={(e) => onChange({ ...value, [m]: e.target.value })}
               inputMode="decimal"
               placeholder="0"
-              className="h-12 text-base tabular-nums"
+              className="h-10 text-base tabular-nums"
             />
           </div>
         ))}
@@ -1088,7 +1087,7 @@ function SplitInputs({ value, onChange, total }: { value: Record<PayMode, string
         {!bad && left > 0 && empty.length > 0 && empty.length < 3 && (
           <div className="flex flex-wrap gap-2">
             {empty.map((m) => (
-              <Button key={m} type="button" variant="outline" className="h-12 text-base" onClick={() => onChange({ ...value, [m]: (left / 100).toFixed(2).replace(/\.00$/, "") })}>
+              <Button key={m} type="button" variant="outline" className="h-10 text-sm" onClick={() => onChange({ ...value, [m]: (left / 100).toFixed(2).replace(/\.00$/, "") })}>
                 Rest in {payModeLabel(m)}
               </Button>
             ))}
@@ -1105,7 +1104,7 @@ function CashChange({ due }: { due: number }) {
   const paise = given.trim() ? parseRupeesToPaise(given) : null;
   const diff = paise === null ? null : paise - due;
   return (
-    <div className="space-y-1.5 border-t pt-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2">
       <label htmlFor="cash-given" className="text-sm font-medium">Cash received (optional)</label>
       <div className="flex flex-wrap items-center gap-3">
         <Input
@@ -1114,7 +1113,7 @@ function CashChange({ due }: { due: number }) {
           onChange={(e) => setGiven(e.target.value)}
           inputMode="decimal"
           placeholder="e.g. 2000"
-          className="h-12 w-36 text-base"
+          className="h-10 w-28 text-base"
         />
         {diff !== null && (
           <p

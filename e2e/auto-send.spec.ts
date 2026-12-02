@@ -85,9 +85,12 @@ test.describe("automatic print and WhatsApp", () => {
       agents.push(startAgent(waKey, out));
       await expect(waCard.getByTestId("whatsapp-agent-status")).toContainText("connected", { timeout: 20_000 });
 
-      // Bill screen: tick Print (A4) and WhatsApp; Save goes straight to the next bill.
+      // Bill screen: Print (80 mm) and WhatsApp on; Save goes straight to the next bill.
       // Headless Chromium can't show a print window: count the hidden print frames instead.
       await page.goto("/");
+      // Print on for bills with a phone too (bills with no phone print by default)
+      await page.evaluate(() => localStorage.setItem("vgr-after-save", JSON.stringify({ print: true, whatsapp: true })));
+      await page.reload();
       await page.waitForLoadState("networkidle"); // ticks need the page to be interactive
       await page.evaluate(() => {
         const w = window as unknown as { __prints: number };
@@ -101,8 +104,6 @@ test.describe("automatic print and WhatsApp", () => {
           return append.call(this, n) as T;
         };
       });
-      await page.getByLabel("Print bill").check();
-      await page.getByRole("group", { name: "Print size" }).getByRole("button", { name: "A4" }).click();
       await expect(page.getByLabel("Send bill on WhatsApp")).toBeChecked();
       const phone = mobile();
       const no1 = await scanAndSave(page, v.sku, phone);
