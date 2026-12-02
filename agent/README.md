@@ -34,6 +34,9 @@ Needs **Node.js 20 or newer**.
 3. Back in the app, Settings shows a QR under WhatsApp sender. On the shop phone: **WhatsApp →
    Settings → Linked devices → Link a device**, scan it. The status turns to **connected**.
    The link is kept in `whatsapp-auth/` (keep it private; deleting it unlinks).
+   Scanning far from the server? Put the shop number in `.env` as `WA_PAIR_PHONE=98XXXXXXXX` and
+   restart: Settings (and the log) then also show an 8-letter code. On the phone: **Linked devices →
+   Link a device → Link with phone number instead**, and type the code.
 
 ## The message
 

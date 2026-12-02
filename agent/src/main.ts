@@ -5,6 +5,7 @@
  *   VGR_URL        the app's address, e.g. https://billing.example.com
  *   VGR_AGENT_KEY  the login key from Settings → Automatic print & WhatsApp
  *   AUTH_DIR       where the WhatsApp link is kept; default ./whatsapp-auth
+ *   WA_PAIR_PHONE  optional: the shop's WhatsApp number, to link with an 8-letter code instead of the QR
  *   VGR_AGENT_FAKE_DIR  tests only: write the messages to this folder instead of sending
  */
 import { appendFile, mkdir } from "node:fs/promises";
@@ -72,7 +73,10 @@ async function whatsappWorker(): Promise<Worker> {
   }
 
   const { WhatsApp } = await import("./whatsapp");
-  const wa = new WhatsApp(resolve(process.env.AUTH_DIR?.trim() || "whatsapp-auth"), (s) => setStatus(s), log);
+  // Optional: link with a code instead of the QR (shop number, 10 digits or with 91)
+  const pair = (process.env.WA_PAIR_PHONE ?? "").replace(/\D/g, "");
+  const pairPhone = pair.length === 10 ? `91${pair}` : pair.length === 12 && pair.startsWith("91") ? pair : null;
+  const wa = new WhatsApp(resolve(process.env.AUTH_DIR?.trim() || "whatsapp-auth"), (s) => setStatus(s), log, pairPhone);
   await wa.start();
   return {
     ready: () => wa.ready(),

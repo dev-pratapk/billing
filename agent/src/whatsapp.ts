@@ -14,11 +14,15 @@ export class WhatsApp {
   private sock: WASocket | null = null;
   private status: WaStatus = { state: "error", detail: "Starting…", qr: null };
   private stopped = false;
+  /** Pairing code shown while waiting, when linking by phone number (WA_PAIR_PHONE). */
+  private pairCode: string | null = null;
 
   constructor(
     private readonly authDir: string,
     private readonly onStatus: (s: WaStatus) => void,
     private readonly log: (m: string) => void,
+    /** Shop number with country code (e.g. 919876543210): also offer an 8-letter code, easier than a QR from far away. */
+    private readonly pairPhone: string | null = null,
   ) {}
 
   ready() {
@@ -45,8 +49,26 @@ export class WhatsApp {
     this.sock = sock;
     sock.ev.on("creds.update", saveCreds);
     sock.ev.on("connection.update", (u) => {
-      if (u.qr) this.set({ state: "needs_qr", detail: "Scan the QR with the shop's WhatsApp", qr: u.qr });
+      if (u.qr) {
+        if (this.pairPhone && !this.pairCode && !state.creds.registered) {
+          this.pairCode = "…";
+          sock
+            .requestPairingCode(this.pairPhone)
+            .then((c) => {
+              this.pairCode = c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+              this.log(`Pairing code for +${this.pairPhone}: ${this.pairCode} (WhatsApp → Linked devices → Link a device → Link with phone number instead)`);
+              this.set({ state: "needs_qr", detail: `Or link with phone number, code ${this.pairCode}`, qr: this.status.qr });
+            })
+            .catch((e) => {
+              this.pairCode = null;
+              this.log(`Could not get a pairing code: ${e?.message ?? e}`);
+            });
+        }
+        const detail = this.pairCode && this.pairCode !== "…" ? `Or link with phone number, code ${this.pairCode}` : "Scan the QR with the shop's WhatsApp";
+        this.set({ state: "needs_qr", detail, qr: u.qr });
+      }
       if (u.connection === "open") {
+        this.pairCode = null;
         const me = sock.user?.id?.split(":")[0]?.split("@")[0];
         this.set({ state: "ready", detail: me ? `Linked to +${me}` : "Linked", qr: null });
         this.log("WhatsApp connected");
@@ -59,8 +81,9 @@ export class WhatsApp {
           this.set({ state: "logged_out", detail: "Logged out from the phone. Scan the new QR.", qr: null });
           void rm(this.authDir, { recursive: true, force: true }).then(() => setTimeout(() => void this.start(), 2000));
         } else {
+          // 515 = "restart required", normal right after linking: reconnect at once
           this.set({ state: "error", detail: `Reconnecting (${code ?? "connection lost"})`, qr: null });
-          setTimeout(() => void this.start(), 5000);
+          setTimeout(() => void this.start(), code === DisconnectReason.restartRequired ? 500 : 5000);
         }
       }
     });
