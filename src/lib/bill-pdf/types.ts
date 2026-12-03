@@ -33,4 +33,10 @@ export type BillDocument = {
   whatsappTemplate: string;
   /** Shop logo as a data URL (PNG/JPEG), added by prepareBill for the PDF. Absent = no logo. */
   logo?: string | null;
+  /** The logo in greys for the thermal printer (made in the browser by thermal-logo.ts). */
+  logoThermal?: string | null;
+  /** Public link to this bill, printed as a QR on the receipt. Absent offline. */
+  billLink?: string | null;
+  /** Who made the bill ("By Priya" on the receipt). */
+  staff?: string | null;
 };

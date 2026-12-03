@@ -30,7 +30,8 @@ export function ShopForm({ shop }: { shop: Shop }) {
     phone2: shop.phone2 ?? "",
     billPrefix: shop.billPrefix,
     billFooter: shop.billFooter ?? "",
-    whatsappTemplate: shop.whatsappTemplate ?? "",
+    // Empty in the database = the standard message: show it, so the owner can read and change it
+    whatsappTemplate: shop.whatsappTemplate ?? DEFAULT_WHATSAPP_TEMPLATE,
     lowStockDefault: String(shop.lowStockDefault),
   });
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -58,14 +59,14 @@ export function ShopForm({ shop }: { shop: Shop }) {
         <Field label="Bill prefix" value={form.billPrefix} onChange={set("billPrefix")} hint="Used for new bills only, e.g. VGR-0013" />
         <Field label="Low-stock alert at (default)" value={form.lowStockDefault} onChange={set("lowStockDefault")} inputMode="numeric" hint="Used when a colour has no alert level of its own" />
       </div>
-      <Field label="Bill footer" value={form.billFooter} onChange={set("billFooter")} hint="Printed at the bottom of the bill" />
+      <Field label="Bill footer" value={form.billFooter} onChange={set("billFooter")} hint="Printed under the QR code on the 80 mm bill and at the bottom of A4, e.g. Exchange within 7 days with this bill." />
       <div className="space-y-1.5">
         <Label htmlFor="whatsappTemplate" className="text-base">WhatsApp message</Label>
         <Textarea
           id="whatsappTemplate"
           rows={12}
           className="text-base"
-          value={form.whatsappTemplate || DEFAULT_WHATSAPP_TEMPLATE}
+          value={form.whatsappTemplate}
           onChange={(e) => set("whatsappTemplate")(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">

@@ -5,6 +5,18 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · 80 mm receipt design 12A (ADR 0020)
+
+- Showed 12 bill mock-ups (A4, A5, 80 mm) with the owner's real logo; owner picked 12A for the counter.
+- Receipt rebuilt: logo in greys for the thermal printer, embedded Manrope/Cinzel/Great Vibes (₹ sign),
+  item table with variant and struck MRP, black TOTAL bar, payment, "You saved", QR to the bill link,
+  staff first name. Same receipt from New Bill (after Save), the bill page and offline.
+- Settings → Logo shrinks big files in the browser (owner's logo is 1.5 MB; limit is 500 KB).
+- Fixed: Settings → Save shop details failed when the WhatsApp message was the standard one (empty in
+  the database after migration 0020). The form now shows the standard message and saves it as empty.
+- Checked in the real app: uploaded the owner's logo, printed VGR-4625 at 80 mm from the bill page.
+- Pending: A4 / WhatsApp-link design (owner to choose), real print on the ATPOS HL-300.
+
 ## 2026-12-03 · Real WhatsApp test, nicer message
 
 - Linked the shop's WhatsApp to the sender with an 8-letter code (WA_PAIR_PHONE); WhatsApp refused

@@ -2,6 +2,7 @@
 
 import { count, eq } from "drizzle-orm";
 import { shopSettingsInput } from "@/lib/shop/settings";
+import { DEFAULT_WHATSAPP_TEMPLATE } from "@/lib/bill-pdf/whatsapp";
 import { returnSettingsInput, returnWindowToDays } from "@/lib/returns/settings";
 import { revalidatePath } from "next/cache";
 import { getDb, dbErrorMessage, schema } from "@/db";
@@ -105,7 +106,8 @@ export async function saveShopSettings(input: {
         phone2: s.phone2,
         billPrefix: s.billPrefix,
         billFooter: s.billFooter,
-        whatsappTemplate: s.whatsappTemplate,
+        // The standard message is kept as empty, so a better standard message reaches the shop later
+        whatsappTemplate: s.whatsappTemplate === DEFAULT_WHATSAPP_TEMPLATE ? null : s.whatsappTemplate,
         lowStockDefault: s.lowStockDefault,
       })
       .where(eq(schema.settings.id, 1));

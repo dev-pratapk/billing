@@ -1,6 +1,8 @@
 import { paymentText } from "@/lib/billing/payments";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
+import { registerReceiptFonts } from "./fonts";
 import type { BillDocument } from "./types";
 
 /**
@@ -154,71 +156,219 @@ function layoutA4(doc: BillDocument): jsPDF {
   return pdf;
 }
 
+/** "5899" → "₹5,899.00" (the receipt fonts have the ₹ sign). */
+const rupee = (value: string | number) => money(value).replace("Rs. ", "₹");
+const plain = (value: string | number) => money(value).replace("Rs. ", "");
+const PT = 0.3528; // mm per point
+
+/**
+ * 80 mm receipt, design 12A (ADR 0020): small logo, address, bill and customer line, items table,
+ * black TOTAL bar, payment, "You saved", QR to the bill link, "Thank you!". The page is as long as
+ * the bill: drawn once to measure, then again on a page of that height.
+ */
 function layoutThermal(doc: BillDocument): jsPDF {
-  // Height depends on the number of lines: header + items + totals + footer.
-  const LOGO_H = 14;
-  const height = 100 + doc.items.length * 9 + (doc.shop.address ? 8 : 0) + (doc.logo ? LOGO_H + 2 : 0);
-  const pdf = new jsPDF({ unit: "mm", format: [80, height] });
-  const left = 4;
-  const right = 76;
-  let y = 8;
+  const draw = (pdf: jsPDF): number => {
+    const L = 4;
+    const R = 76;
+    const C = 40;
+    let y = 3;
+    const font = (family: "Manrope" | "ManropeX" | "Cinzel" | "GreatVibes", style: "normal" | "bold", size: number) => {
+      pdf.setFont(family, style);
+      pdf.setFontSize(size);
+    };
+    const rule = (dashed = false) => {
+      pdf.setLineWidth(0.3);
+      if (dashed) pdf.setLineDashPattern([0.9, 0.6], 0);
+      pdf.line(L, y, R, y);
+      if (dashed) pdf.setLineDashPattern([], 0);
+    };
+    pdf.setTextColor(0);
+    pdf.setDrawColor(0);
 
-  // Logo centred at the top (up to 50 × 14 mm)
-  const logo = drawLogo(pdf, doc.logo, 40, 3, 50, LOGO_H, "center");
-  if (logo.h) y = 3 + logo.h + 5;
+    // Logo (greys for the printer), then address and phones
+    const logo = drawLogo(pdf, doc.logoThermal ?? doc.logo, C, y, 22, 34, "center");
+    y += logo.h ? logo.h + 2.6 : 0;
+    if (!logo.h) {
+      font("Cinzel", "bold", 13);
+      pdf.text(doc.shop.name.toUpperCase(), C, y + 4, { align: "center" });
+      y += 7;
+    }
+    font("Manrope", "normal", 6.6);
+    if (doc.shop.address) {
+      const lines = pdf.splitTextToSize(doc.shop.address, 70) as string[];
+      pdf.text(lines, C, y, { align: "center" });
+      y += lines.length * 2.8;
+    }
+    const spaced = (p: string | null) => (p && /^\d{10}$/.test(p) ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
+    const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).map(spaced).join(" · ");
+    if (phones) {
+      pdf.text(`Ph ${phones}`, C, y, { align: "center" });
+      y += 2.8;
+    }
+    y += 0.6;
+    rule();
+    y += 3.6;
 
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(12);
-  pdf.text(doc.shop.name, 40, y, { align: "center" });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.5);
-  y += 4;
-  if (doc.shop.address) {
-    const lines = pdf.splitTextToSize(doc.shop.address, 70) as string[];
-    pdf.text(lines, 40, y, { align: "center" });
-    y += lines.length * 3.5;
-  }
-  const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).join(", ");
-  if (phones) {
-    pdf.text(phones, 40, y, { align: "center" });
-    y += 4;
-  }
-  pdf.text(`${doc.status === "cancelled" ? "CANCELLED " : ""}${doc.invoiceNo}`, left, y + 1);
-  pdf.text(dateFmt.format(new Date(doc.invoiceDate)), right, y + 1, { align: "right" });
-  y += 4;
-  if (doc.customer?.name || doc.customer?.phone) {
-    pdf.text(`${doc.customer.name ?? ""} ${doc.customer.phone ?? ""}`.trim(), left, y + 1);
-    y += 4;
-  }
+    // Bill number, date, customer, staff
+    font("Manrope", "normal", 7.1);
+    pdf.text("Bill ", L, y);
+    const billW = pdf.getTextWidth("Bill ");
+    font("ManropeX", "normal", 7.1);
+    pdf.text(doc.invoiceNo, L + billW, y);
+    font("Manrope", "normal", 7.1);
+    pdf.text(dateFmt.format(new Date(doc.invoiceDate)).replace(",", " ·").replace(/\b(am|pm)\b/, (m) => m.toUpperCase()), R, y, { align: "right" });
+    y += 3.3;
+    const who = doc.customer?.name || doc.customer?.phone ? [doc.customer?.name, spaced(doc.customer?.phone ?? null)].filter(Boolean).join(" · ") : "Walk-in";
+    pdf.text(who, L, y);
+    if (doc.staff) pdf.text(`By ${doc.staff}`, R, y, { align: "right" });
+    y += 1.6;
+    if (doc.status === "cancelled") {
+      y += 3;
+      font("ManropeX", "normal", 9);
+      pdf.text("CANCELLED", C, y, { align: "center" });
+      y += 1;
+    }
+    y += 0.8;
+    rule();
+    y += 3.4;
 
-  autoTable(pdf, {
-    startY: y + 1,
-    margin: { left, right: 80 - right },
-    tableWidth: right - left,
-    head: [["Item", "Qty", "Amount"]],
-    body: doc.items.map((it) => [it.name, String(it.qty), money(it.lineTotal).replace("Rs. ", "")]),
-    styles: { fontSize: 7.5, cellPadding: 1, overflow: "linebreak" },
-    headStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold" },
-    columnStyles: { 1: { cellWidth: 10, halign: "center" }, 2: { cellWidth: 18, halign: "right" } },
-  });
+    // Items
+    const Q = 45;
+    const RATE = 59.5;
+    font("Manrope", "bold", 6.2);
+    pdf.setCharSpace(0.12);
+    pdf.text("ITEM", L, y);
+    pdf.text("QTY", Q, y, { align: "center" });
+    pdf.text("RATE", RATE, y, { align: "right" });
+    pdf.text("AMOUNT", R, y, { align: "right" });
+    pdf.setCharSpace(0);
+    y += 1.3;
+    rule();
+    y += 3.4;
+    for (const it of doc.items) {
+      const [main, ...rest] = it.name.split(" · ");
+      font("Manrope", "bold", 7.2);
+      const nameLines = pdf.splitTextToSize(main, 34) as string[];
+      pdf.text(nameLines, L, y);
+      font("Manrope", "normal", 7.2);
+      pdf.text(String(it.qty), Q, y, { align: "center" });
+      pdf.text(plain(it.rate), RATE, y, { align: "right" });
+      font("Manrope", "bold", 7.2);
+      pdf.text(plain(it.lineTotal), R, y, { align: "right" });
+      y += (nameLines.length - 1) * 2.9;
+      const showMrp = it.mrp !== null && Number(it.mrp) > Number(it.rate);
+      if (rest.length || showMrp) {
+        y += 2.8;
+        font("Manrope", "normal", 6.5);
+        let x = L;
+        const variant = rest.join(" · ");
+        const lead = variant ? (showMrp ? `${variant} · MRP ` : variant) : showMrp ? "MRP " : "";
+        pdf.text(lead, x, y);
+        x += pdf.getTextWidth(lead);
+        if (showMrp) {
+          const m = plain(it.mrp as string);
+          pdf.text(m, x, y);
+          pdf.setLineWidth(0.2);
+          pdf.line(x, y - 6.5 * PT * 0.32, x + pdf.getTextWidth(m), y - 6.5 * PT * 0.32);
+        }
+      }
+      y += 3.9;
+    }
+    y -= 1.2;
+    rule(true);
+    y += 3.4;
 
-  let ty = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
-  const row = (label: string, value: string, bold = false) => {
-    pdf.setFont("helvetica", bold ? "bold" : "normal");
-    pdf.setFontSize(bold ? 9.5 : 8);
-    pdf.text(label, left, ty);
-    pdf.text(value, right, ty, { align: "right" });
-    ty += 4.5;
+    // Totals
+    const pieces = doc.items.reduce((n, it) => n + it.qty, 0);
+    const line = (label: string, value: string) => {
+      font("Manrope", "normal", 7.5);
+      pdf.text(label, L, y);
+      pdf.text(value, R, y, { align: "right" });
+      y += 3.2;
+    };
+    line(`Sub total (${pieces} pc${pieces === 1 ? "" : "s"})`, plain(doc.subtotal));
+    if (Number(doc.billDiscountAmount) > 0) line("Discount", `-${plain(doc.billDiscountAmount)}`);
+    if (Number(doc.roundOff) !== 0) line("Round off", `${Number(doc.roundOff) > 0 ? "+" : ""}${plain(doc.roundOff)}`);
+
+    // Black TOTAL bar
+    y += 0.2;
+    pdf.setFillColor(0, 0, 0);
+    pdf.rect(L, y, R - L, 8.6, "F");
+    pdf.setTextColor(255);
+    font("Cinzel", "bold", 7.6);
+    pdf.setCharSpace(0.8);
+    pdf.text("TOTAL", L + 3, y + 5.6);
+    pdf.setCharSpace(0);
+    font("ManropeX", "normal", 12.8);
+    pdf.text(rupee(doc.grandTotal), R - 3, y + 6.1, { align: "right" });
+    pdf.setTextColor(0);
+    y += 8.6 + 3.6;
+
+    font("Manrope", "normal", 7.5);
+    pdf.text("Paid", L, y);
+    pdf.text(paymentText(doc.paymentMode, doc.payments, "₹"), R, y, { align: "right" });
+    y += 1.6;
+
+    if (Number(doc.saved) > 0) {
+      y += 1.4;
+      pdf.setLineWidth(0.35);
+      pdf.rect(L, y, R - L, 5.6);
+      font("ManropeX", "normal", 7.1);
+      pdf.text(`You saved ${rupee(doc.saved)} today`, C, y + 3.8, { align: "center" });
+      y += 5.6;
+    }
+
+    // QR to the bill + terms. The bill footer from Settings is the terms line (not a second "Thank you").
+    const footer = doc.shop.footer?.trim();
+    const terms = footer && !/^thank\s*you/i.test(footer) ? footer : null;
+    y += 2.2;
+    if (doc.billLink) {
+      const size = 14;
+      const qr = QRCode.create(doc.billLink, { errorCorrectionLevel: "M" });
+      const n = qr.modules.size;
+      const cell = size / n;
+      pdf.setFillColor(0, 0, 0);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) pdf.rect(L + c * cell, y + r * cell, cell + 0.02, cell + 0.02, "F");
+      const tx = L + size + 3;
+      let ty = y + size / 2 - (terms ? 1.6 : 0) + 0.8;
+      font("Manrope", "bold", 6.6);
+      pdf.text("Scan for this bill on your phone.", tx, ty);
+      if (terms) {
+        font("Manrope", "normal", 6.6);
+        const tl = pdf.splitTextToSize(terms, R - tx) as string[];
+        ty += 2.8;
+        pdf.text(tl, tx, ty);
+      }
+      y += size + 1.5;
+    } else if (terms) {
+      font("Manrope", "normal", 6.6);
+      const tl = pdf.splitTextToSize(terms, R - L) as string[];
+      pdf.text(tl, C, y + 2, { align: "center" });
+      y += tl.length * 2.8 + 1;
+    }
+
+    // Thank you! · Visit again
+    y += 5.4;
+    font("GreatVibes", "normal", 18);
+    const ty1 = "Thank you!";
+    const w1 = pdf.getTextWidth(ty1);
+    font("Manrope", "normal", 6.8);
+    const ty2 = "  Visit again";
+    const w2 = pdf.getTextWidth(ty2);
+    const x0 = C - (w1 + w2) / 2;
+    font("GreatVibes", "normal", 18);
+    pdf.text(ty1, x0, y);
+    font("Manrope", "normal", 6.8);
+    pdf.text(ty2, x0 + w1, y);
+    return y + 3;
   };
-  row("Subtotal", money(doc.subtotal));
-  if (Number(doc.billDiscountAmount) > 0) row("Bill discount", `- ${money(doc.billDiscountAmount)}`);
-  if (Number(doc.roundOff) !== 0) row("Round off", money(doc.roundOff));
-  row("Grand Total", money(doc.grandTotal), true);
-  if (Number(doc.saved) > 0) row("You saved", money(doc.saved));
-  row("Paid by", paymentText(doc.paymentMode, doc.payments, "Rs."));
-  pdf.setFontSize(7.5);
-  pdf.setFont("helvetica", "normal");
-  pdf.text(doc.shop.footer || "Thank you! Visit again", 40, ty + 3, { align: "center" });
+
+  const probe = new jsPDF({ unit: "mm", format: [80, 1000] });
+  registerReceiptFonts(probe);
+  const height = Math.ceil(draw(probe) + 2);
+  const pdf = new jsPDF({ unit: "mm", format: [80, height] });
+  registerReceiptFonts(pdf);
+  draw(pdf);
   return pdf;
 }
 

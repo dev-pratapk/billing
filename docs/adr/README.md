@@ -25,5 +25,6 @@ supersedes the old one; don't edit history.
 | [0017](0017-split-payment-and-held-bills.md) | Split payment stored per mode (`invoice_payments`) and used by every report; held bills on the device; add customer directly | Accepted |
 | [0018](0018-automatic-print-and-whatsapp.md) | No success page; Print/WhatsApp ticks queue jobs; agents (Baileys on a VPS, silent print on the Windows laptop) do them | Partly changed by 0019 |
 | [0019](0019-print-in-browser-whatsapp-link-only.md) | Print in the browser right after Save (Chrome kiosk printing); WhatsApp sends the bill link only; printer agent removed | Accepted |
+| [0020](0020-receipt-design-12a.md) | 80 mm receipt design 12A: logo in greys, embedded fonts with ₹, QR to the bill link, big logos shrunk on upload | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

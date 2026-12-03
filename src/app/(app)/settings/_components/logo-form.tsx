@@ -7,6 +7,33 @@ import { Button } from "@/components/ui/button";
 
 const MAX = 500 * 1024;
 
+/**
+ * Big logos (designer files are often 1–2 MB) are made smaller here before upload: PNG keeps the
+ * transparent background; if it is still too big, a smaller size, and last a JPEG on white.
+ */
+async function shrinkLogo(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const encode = (side: number, type: "image/png" | "image/jpeg") =>
+    new Promise<Blob | null>((resolve) => {
+      const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      const ctx = canvas.getContext("2d")!;
+      if (type === "image/jpeg") {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(resolve, type, 0.9);
+    });
+  for (const [side, type] of [[700, "image/png"], [500, "image/png"], [700, "image/jpeg"]] as const) {
+    const b = await encode(side, type);
+    if (b && b.size <= MAX) return b;
+  }
+  throw new Error("The logo is too big even after making it smaller. Use a simpler picture.");
+}
+
 /** Logo for the top of the bill: preview, upload (PNG/JPG up to 500 KB), remove. */
 export function LogoForm({ logoKey }: { logoKey: string | null }) {
   const router = useRouter();
@@ -16,10 +43,17 @@ export function LogoForm({ logoKey }: { logoKey: string | null }) {
 
   function upload(file: File) {
     setError(null);
-    if (file.size > MAX) return setError("The logo is too big. Use a file under 500 KB.");
     if (!/^image\/(png|jpeg)$/.test(file.type)) return setError("Use a PNG or JPG image.");
     start(async () => {
-      const res = await fetch("/api/settings/logo", { method: "POST", headers: { "content-type": file.type }, body: file });
+      let body: Blob = file;
+      if (file.size > MAX) {
+        try {
+          body = await shrinkLogo(file);
+        } catch (err) {
+          return setError(err instanceof Error ? err.message : "Could not read the picture. Try another file.");
+        }
+      }
+      const res = await fetch("/api/settings/logo", { method: "POST", headers: { "content-type": body.type || file.type }, body });
       const json = (await res.json().catch(() => ({ ok: false, error: "Upload failed. Try again." }))) as { ok: boolean; error?: string };
       if (!json.ok) return setError(json.error ?? "Upload failed. Try again.");
       toast.success("Logo saved. New bills will show it.");
@@ -49,7 +83,7 @@ export function LogoForm({ logoKey }: { logoKey: string | null }) {
           )}
         </div>
         <p className="max-w-sm text-sm text-muted-foreground">
-          Shown at the top of new bills (PDF and print). PNG or JPG, up to 500 KB. A wide logo on a white background looks best.
+          Shown at the top of new bills (PDF and print). PNG or JPG; a big file is made smaller for you. A PNG with a see-through background looks best; the 80 mm bill prints it in greys.
         </p>
       </div>
       <input

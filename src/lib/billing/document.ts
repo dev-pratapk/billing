@@ -24,9 +24,11 @@ export async function getBillDocument(invoiceId: string): Promise<BillDocument |
       pdfKey: invoices.pdfKey,
       customerName: customers.name,
       customerPhone: customers.phone,
+      staff: schema.user.name,
     })
     .from(invoices)
     .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .leftJoin(schema.user, eq(schema.user.id, invoices.createdBy))
     .where(eq(invoices.id, invoiceId))
     .limit(1);
   if (!inv) return null;
@@ -74,6 +76,8 @@ export async function getBillDocument(invoiceId: string): Promise<BillDocument |
     grandTotal: inv.grandTotal,
     saved: saved.toFixed(2),
     paymentMode: inv.paymentMode as BillDocument["paymentMode"],
+    // First name only on the receipt ("By Priya")
+    staff: inv.staff?.trim().split(/\s+/)[0] ?? null,
     payments: pays
       .sort((a, b) => order.indexOf(a.mode) - order.indexOf(b.mode))
       .map((p) => ({ mode: p.mode as "cash" | "upi" | "card", amount: Math.round(Number(p.amount) * 100) })),

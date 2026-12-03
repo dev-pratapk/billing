@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { printBlob, uploadBillPdf } from "@/lib/bill-pdf/client";
 import { renderBillPdf } from "@/lib/bill-pdf/render";
+import { forReceipt } from "@/lib/bill-pdf/thermal-logo";
 import { prepareBill } from "../_actions/billing";
 
 /** Bills already handled on this page (React may run an effect twice; a bill must print once). */
@@ -36,7 +37,7 @@ export function AfterSave({
         if (!res.ok) throw new Error(res.error);
         const a4 = renderBillPdf(res.doc, "a4").output("blob");
         if (print) {
-          printBlob(print === "a4" ? a4 : renderBillPdf(res.doc, "thermal80").output("blob"));
+          printBlob(print === "a4" ? a4 : renderBillPdf(await forReceipt(res.doc), "thermal80").output("blob"));
           printed = true;
         }
         await uploadBillPdf(invoiceId, a4).catch(() => null); // the link still works later from the bill page
