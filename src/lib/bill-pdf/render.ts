@@ -162,7 +162,7 @@ const plain = (value: string | number) => money(value).replace("Rs. ", "");
 const PT = 0.3528; // mm per point
 
 /**
- * 80 mm receipt, design 12A (ADR 0020): small logo, address, bill and customer line, items table,
+ * 80 mm receipt, design 12B (ADR 0020): logo left with the shop name in bold, address, bill and customer line, items table,
  * black TOTAL bar, payment, "You saved", QR to the bill link, "Thank you!". The page is as long as
  * the bill: drawn once to measure, then again on a page of that height.
  */
@@ -185,26 +185,41 @@ function layoutThermal(doc: BillDocument): jsPDF {
     pdf.setTextColor(0);
     pdf.setDrawColor(0);
 
-    // Logo (greys for the printer), then address and phones
-    const logo = drawLogo(pdf, doc.logoThermal ?? doc.logo, C, y, 22, 34, "center");
-    y += logo.h ? logo.h + 2.6 : 0;
-    if (!logo.h) {
-      font("Cinzel", "bold", 13);
-      pdf.text(doc.shop.name.toUpperCase(), C, y + 4, { align: "center" });
-      y += 7;
-    }
-    font("Manrope", "normal", 6.6);
-    if (doc.shop.address) {
-      const lines = pdf.splitTextToSize(doc.shop.address, 70) as string[];
-      pdf.text(lines, C, y, { align: "center" });
-      y += lines.length * 2.8;
-    }
+    // Header (design 12B): logo on the left; shop name in bold, address and phones on the right
     const spaced = (p: string | null) => (p && /^\d{10}$/.test(p) ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
     const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).map(spaced).join(" · ");
-    if (phones) {
-      pdf.text(`Ph ${phones}`, C, y, { align: "center" });
-      y += 2.8;
+    const logoSrc = doc.logoThermal ?? doc.logo;
+    let tx = L;
+    let logoH = 0;
+    if (logoSrc) {
+      const logo = drawLogo(pdf, logoSrc, L, y, 19, 26);
+      if (logo.w) {
+        tx = L + logo.w + 3;
+        logoH = logo.h;
+      }
     }
+    const textW = R - tx;
+    font("ManropeX", "normal", 14);
+    const nameLines = pdf.splitTextToSize(doc.shop.name, textW) as string[];
+    font("Manrope", "normal", 6.6);
+    const addrLines = doc.shop.address ? (pdf.splitTextToSize(doc.shop.address, textW) as string[]) : [];
+    const textH = nameLines.length * 5.2 + addrLines.length * 2.8 + (phones ? 2.8 : 0);
+    let ty = y + Math.max(0, (logoH - textH) / 2) + 4.4;
+    const align = logoH ? "left" : "center";
+    const ax = logoH ? tx : C;
+    font("ManropeX", "normal", 14);
+    pdf.text(nameLines, ax, ty, { align });
+    ty += (nameLines.length - 1) * 5.2 + 3.6;
+    font("Manrope", "normal", 6.6);
+    if (addrLines.length) {
+      pdf.text(addrLines, ax, ty, { align });
+      ty += addrLines.length * 2.8;
+    }
+    if (phones) {
+      pdf.text(`Ph ${phones}`, ax, ty, { align });
+      ty += 2.8;
+    }
+    y = Math.max(y + logoH, ty - 1.4) + 1.6;
     y += 0.6;
     rule();
     y += 3.6;

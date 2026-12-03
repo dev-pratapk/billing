@@ -8,8 +8,8 @@ treatment for a black-only printer and no way back to the bill. The owner wanted
 a real shop bill, premium, with their logo, compact on the roll.
 
 ## Decision
-- Layout 12A (`layoutThermal` in `src/lib/bill-pdf/render.ts`): small centred logo, address and
-  phones; bill no / date, customer / "By <staff first name>"; table Item · Qty · Rate · Amount with
+- Layout 12A (`layoutThermal` in `src/lib/bill-pdf/render.ts`), header changed to the 12B style on
+  the owner's request: logo on the left, the shop name in bold beside it, then address and phones; bill no / date, customer / "By <staff first name>"; table Item · Qty · Rate · Amount with
   the variant and struck-through MRP under the name; sub total, discount, round off; black TOTAL
   bar; how it was paid; "You saved ₹… today" box; QR to the bill link with "Scan for this bill on
   your phone." and the bill footer from Settings as the terms line; "Thank you! Visit again".
