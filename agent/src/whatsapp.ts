@@ -37,12 +37,14 @@ export class WhatsApp {
   async start(): Promise<void> {
     if (this.stopped) return;
     const { state, saveCreds } = await loadAuthState(this.authDir);
+    this.pairCode = null; // a code belongs to one connection
     const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
     const sock = makeWASocket({
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: "warn" }),
-      browser: Browsers.windows("VGR Billing"),
+      // Linking with a code only works for a browser name WhatsApp knows (shows as "Chrome (Windows)")
+      browser: Browsers.windows("Chrome"),
       markOnlineOnConnect: false,
       syncFullHistory: false,
     });
