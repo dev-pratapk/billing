@@ -7,7 +7,7 @@ export type Role = "owner" | "staff";
 export const isRole = (v: unknown): v is Role => v === "owner" || v === "staff";
 
 /** Pages only the owner opens. Staff get a "only the owner" page if they try. */
-export const OWNER_ONLY_PATHS = ["/dashboard", "/settings"] as const;
+export const OWNER_ONLY_PATHS = ["/dashboard", "/settings", "/bills/day-end", "/products/purchases", "/products/stock/count"] as const;
 
 export function isOwnerOnlyPath(pathname: string): boolean {
   return OWNER_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

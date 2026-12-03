@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { requireUser } from "@/lib/session";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DateField } from "@/components/date-field";
 import { PageHeader } from "@/components/page-header";
+import { BillsNav } from "../_components/bills-nav";
 import { Pager } from "@/components/pager";
 import { istToday } from "@/lib/billing/dates";
 import { formatPaise } from "@/lib/billing/money";
@@ -19,7 +20,7 @@ const rupees = (v: string) => formatPaise(Math.round(Number(v) * 100));
 
 /** Every return, newest first, with how much was refunded in the chosen days. */
 export default async function ReturnsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; page?: string }> }) {
-  const sp = await searchParams;
+  const [sp, me] = await Promise.all([searchParams, requireUser()]);
   const today = istToday();
   const from = sp.from && DATE.test(sp.from) ? sp.from : "";
   const to = sp.to && DATE.test(sp.to) ? sp.to : "";
@@ -30,22 +31,20 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Link href="/bills" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Bills
-      </Link>
+      <BillsNav current="returns" role={me.role} />
       <PageHeader title="Returns" description="Items customers brought back and the money refunded. Refund days are IST." />
 
-      <form className="mb-4 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap" role="search">
-        <label className="space-y-1 text-sm">
+      <form className="mb-4 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap" role="search" aria-label="Pick days">
+        <div className="space-y-1 text-sm sm:w-48">
           <span className="font-medium">From</span>
-          <Input type="date" name="from" defaultValue={from} max={today} className="h-12 text-base" />
-        </label>
-        <label className="space-y-1 text-sm">
+          <DateField name="from" label="From" defaultValue={from} max={today} placeholder="Any day" />
+        </div>
+        <div className="space-y-1 text-sm sm:w-48">
           <span className="font-medium">To</span>
-          <Input type="date" name="to" defaultValue={to} max={today} className="h-12 text-base" />
-        </label>
-        <Button type="submit" className="h-12 text-base">Show</Button>
-        <Link href="/bills/returns" className="inline-flex h-12 items-center justify-center rounded-lg border px-4 text-base hover:bg-muted">Clear</Link>
+          <DateField name="to" label="To" defaultValue={to} max={today} placeholder="Any day" />
+        </div>
+        <Button type="submit" size="xl">Show</Button>
+        <Link href="/bills/returns" className={buttonVariants({ variant: "outline", size: "xl" })}>Clear</Link>
       </form>
 
       <p className="mb-4 text-base">

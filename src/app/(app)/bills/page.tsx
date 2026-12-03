@@ -2,12 +2,16 @@ import { payModeLabel } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BillAmount, BillStatusBadge } from "@/components/bill-status";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { istToday } from "@/lib/billing/dates";
 import { Pager } from "@/components/pager";
-import { MoreFilters } from "./_components/more-filters";
+import { BillsNav } from "./_components/bills-nav";
+import { FilterSheet } from "@/components/filter-sheet";
+import { DateField } from "@/components/date-field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Search } from "lucide-react";
 import { billsPaidTotal, countBills, itemCounts, listBills } from "@/lib/billing/history";
 import { formatPaise } from "@/lib/billing/money";
 import { pageInfo, parsePage } from "@/lib/paging";
@@ -53,18 +57,10 @@ export default async function BillsPage({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="Bills" description="Every bill, newest first. Open one to print, resend, return items or cancel." />
-        <div className="flex flex-wrap gap-2">
-          {me.role === "owner" && (
-            <Link href="/bills/day-end" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Day end</Link>
-          )}
-          <Link href="/bills/returns" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Returns</Link>
-          <Link href="/bills/void" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Missing numbers</Link>
-        </div>
-      </div>
+      <BillsNav current="bills" role={me.role} />
+      <PageHeader title="Bills" description="Every bill, newest first. Open one to print, resend, return items or cancel." />
 
-      <nav aria-label="Quick dates" className="mb-3 flex flex-wrap gap-2">
+      <nav aria-label="Quick dates" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
         {chips.map((c) => {
           const on = from === c.from && to === c.to;
           return (
@@ -72,7 +68,7 @@ export default async function BillsPage({
               key={c.label}
               href={on ? "/bills" : chipHref(c.from, c.to)}
               aria-current={on ? "true" : undefined}
-              className={`inline-flex h-11 items-center rounded-full border px-4 text-base font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+              className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-base font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
             >
               {c.label}
             </Link>
@@ -80,47 +76,27 @@ export default async function BillsPage({
         })}
       </nav>
 
-      <form className="mb-4 space-y-3 rounded-xl border bg-card p-4" role="search" aria-label="Find bills">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="sm:flex-1">
+      <form id="bills-find" className="mb-4 space-y-3 rounded-xl border bg-card p-3 md:p-4" role="search" aria-label="Find bills">
+        <div className="flex gap-2">
+          <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search</span>
-            <Input name="q" defaultValue={filters.q} placeholder="Search: customer name, phone or bill no." aria-label="Search bills" className="h-12 text-base" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+            <Input name="q" defaultValue={filters.q} placeholder="Search bills" aria-label="Search bills" className="h-12 pl-10 text-base" />
           </label>
-          <div className="flex gap-2">
-            <Button type="submit" className="h-12 flex-1 px-6 text-base sm:flex-none">Show</Button>
-            <Link href="/bills" className="inline-flex h-12 items-center justify-center rounded-lg border px-4 text-base hover:bg-muted">Clear</Link>
-          </div>
+          <Button type="submit" size="xl" className="px-5">Show</Button>
+          <FilterSheet active={activeFilters}>
+            <BillFilterFields formId="bills-filter-sheet" from={from} to={to} today={today} pay={filters.paymentMode} status={filters.status} />
+            <form id="bills-filter-sheet" action="/bills" className="flex gap-2 pt-2">
+              {filters.q && <input type="hidden" name="q" value={filters.q} />}
+              <Button type="submit" size="xl" className="flex-1">Show bills</Button>
+              <Link href="/bills" data-close className={buttonVariants({ variant: "outline", size: "xl" })}>Clear</Link>
+            </form>
+          </FilterSheet>
         </div>
-        {/* Phones: more filters fold away; desktop: always shown */}
-        <MoreFilters active={activeFilters}>
-            <label className="space-y-1 text-sm">
-              <span className="font-medium">From</span>
-              <Input type="date" name="from" defaultValue={from} max={today} className="h-12 text-base" />
-            </label>
-            <label className="space-y-1 text-sm">
-              <span className="font-medium">To</span>
-              <Input type="date" name="to" defaultValue={to} max={today} className="h-12 text-base" />
-            </label>
-            <label className="space-y-1 text-sm">
-              <span className="font-medium">Payment</span>
-              <select name="pay" defaultValue={filters.paymentMode} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
-                <option value="">All</option>
-                <option value="cash">Cash</option>
-                <option value="upi">UPI</option>
-                <option value="card">Card</option>
-                <option value="mixed">Split</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-sm">
-              <span className="font-medium">Status</span>
-              <select name="status" defaultValue={filters.status} className="h-12 w-full rounded-lg border bg-background px-3 text-base">
-                <option value="">All</option>
-                <option value="paid">Paid</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="review">Needs check (offline)</option>
-              </select>
-            </label>
-        </MoreFilters>
+        <div className="hidden gap-3 md:grid md:grid-cols-[1fr_1fr_1fr_1fr_auto] md:items-end">
+          <BillFilterFields formId="bills-find" from={from} to={to} today={today} pay={filters.paymentMode} status={filters.status} />
+          {(activeFilters > 0 || filters.q) && <Link href="/bills" className={buttonVariants({ variant: "ghost", size: "xl" })}>Clear</Link>}
+        </div>
       </form>
       <p className="mb-4 text-base text-muted-foreground" data-testid="bills-total">
         {total === 0 ? "No bills here." : <><span className="font-semibold text-foreground">{total.toLocaleString("en-IN")} bill{total === 1 ? "" : "s"}</span> · {formatPaise(Math.round(Number(paidTotal) * 100))} paid{activeFilters > 0 || from || to || filters.q ? "" : " in all"}</>}
@@ -155,6 +131,41 @@ export default async function BillsPage({
         params={{ from, to, pay: filters.paymentMode, status: filters.status, q: filters.q }}
         noun="bills"
       />
+    </>
+  );
+}
+
+/** Dates, payment and status. Used inline on wide screens and in the phone's Filters sheet. */
+function BillFilterFields({ formId, from, to, today, pay, status }: { formId: string; from: string; to: string; today: string; pay: string; status: string }) {
+  return (
+    <>
+      <div className="space-y-1 text-sm">
+        <span className="font-medium">From</span>
+        <DateField form={formId} name="from" label="From" defaultValue={from} max={today} placeholder="Any day" />
+      </div>
+      <div className="space-y-1 text-sm">
+        <span className="font-medium">To</span>
+        <DateField form={formId} name="to" label="To" defaultValue={to} max={today} placeholder="Any day" />
+      </div>
+      <label className="space-y-1 text-sm">
+        <span className="font-medium">Payment</span>
+        <NativeSelect form={formId} name="pay" defaultValue={pay}>
+          <option value="">All</option>
+          <option value="cash">Cash</option>
+          <option value="upi">UPI</option>
+          <option value="card">Card</option>
+          <option value="mixed">Split</option>
+        </NativeSelect>
+      </label>
+      <label className="space-y-1 text-sm">
+        <span className="font-medium">Status</span>
+        <NativeSelect form={formId} name="status" defaultValue={status}>
+          <option value="">All</option>
+          <option value="paid">Paid</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="review">Needs check (offline)</option>
+        </NativeSelect>
+      </label>
     </>
   );
 }

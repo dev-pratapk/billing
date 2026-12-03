@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, productFilter } from "./helpers";
 
 // Each run uses unique names so repeated runs never clash.
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -91,10 +91,10 @@ test.describe("P1-03 product list", () => {
 
     // Category filter: shown under its own category, hidden under another
     await page.goto("/products");
-    await page.getByLabel("Filter by category").selectOption({ label: "Scrunchie" });
+    await productFilter(page, "Filter by category", "Scrunchie");
     await expect(page).toHaveURL(/category=/);
     await expect(page.locator("ul.grid > li", { hasText: name })).toBeVisible();
-    await page.getByLabel("Filter by category").selectOption({ label: "Saree" });
+    await productFilter(page, "Filter by category", "Saree");
     await expect(page.locator("ul.grid > li", { hasText: name })).toHaveCount(0);
 
     await page.getByLabel("Search products").fill("no-such-thing-xyz");

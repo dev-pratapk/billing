@@ -45,3 +45,58 @@ export async function openLastBill(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/bills\/[0-9a-f-]{36}$/);
   return page.url().split("/").pop()!;
 }
+
+/** Opens the phone's Filters sheet (retried: a tap before the page is live does nothing). */
+async function openFilters(page: Page): Promise<boolean> {
+  const button = page.getByRole("button", { name: /^Filters/ });
+  const inline = page.getByLabel("Sort products").filter({ visible: true });
+  await expect(button.or(inline).first()).toBeVisible(); // the page has loaded
+  if (!(await button.isVisible())) return false;
+  await expect(async () => {
+    if (!(await page.getByRole("dialog").isVisible())) await button.click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  return true;
+}
+
+/** Product list filters (category, order): inline on wide screens, in the Filters sheet on phones. */
+export async function productFilter(page: Page, label: "Filter by category" | "Sort products", option: string) {
+  const onPhone = await openFilters(page);
+  await page.getByLabel(label).filter({ visible: true }).selectOption({ label: option });
+  if (onPhone) {
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0); // wait for the sheet to finish closing
+  }
+}
+
+/** Cards or List view of the product list. */
+export async function productView(page: Page, view: "Cards" | "List") {
+  const onPhone = await openFilters(page);
+  await page.getByRole("group", { name: "View" }).filter({ visible: true }).getByRole("button", { name: view }).click();
+  if (onPhone) {
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0); // wait for the sheet to finish closing
+  }
+}
+
+/** Answers the app's "Are you sure?" box (an in-page dialog, not the browser's confirm). */
+export async function confirmBox(page: Page, button: string | RegExp) {
+  const box = page.getByRole("alertdialog");
+  await box.getByRole("button", { name: button }).click();
+  await expect(box).toHaveCount(0);
+}
+
+/** Log out from the account menu (top bar on phones, sidebar on desktop). */
+export async function logOut(page: Page, answer: "Log out" | "Stay" = "Log out") {
+  await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).first().click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await confirmBox(page, answer);
+}
+
+/** Opens a main screen: from the sidebar or bottom bar, or from the phone's More sheet. */
+export async function openNav(page: Page, name: string) {
+  const link = nav(page).getByRole("link", { name, exact: true });
+  if (await link.count()) return link.click();
+  await nav(page).getByRole("button", { name: "More" }).click();
+  await page.getByRole("list", { name: "More places" }).getByRole("link", { name, exact: true }).click();
+}

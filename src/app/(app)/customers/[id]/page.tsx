@@ -2,7 +2,6 @@ import { payModeLabel } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { BillAmount, BillStatusBadge } from "@/components/bill-status";
 import { BillWhatsAppButton } from "../_components/bill-whatsapp-button-lazy";
 import { CustomerEdit } from "../_components/customer-edit";
@@ -38,10 +37,7 @@ export default async function CustomerPage({
 
   return (
     <>
-      <Link href="/customers" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Customers
-      </Link>
-      <PageHeader title={c.name ?? "No name"} description={c.phone} />
+      <PageHeader back={{ href: "/customers", label: "Customers" }} title={c.name ?? "No name"} description={c.phone} />
       <CustomerEdit customer={{ id: c.id, name: c.name, phone: c.phone, address: c.address, notes: c.notes }} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { BillsNav } from "../_components/bills-nav";
 import { istToday } from "@/lib/billing/dates";
 import { formatPaise } from "@/lib/billing/money";
 import { paymentSplit, periodSummary } from "@/lib/dashboard/queries";
@@ -20,9 +19,7 @@ export default async function DayEndPage() {
   const [sum, split] = await Promise.all([periodSummary({ from: today, to: today }), paymentSplit({ from: today, to: today })]);
   return (
     <>
-      <Link href="/bills" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Bills
-      </Link>
+      <BillsNav current="day-end" role={"owner"} />
       <PageHeader title={`Day end · ${today}`} description="Count the drawer against these numbers. Refunds given today are taken off." />
       <DayEndGuard>
         <div className="space-y-6">

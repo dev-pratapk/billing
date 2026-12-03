@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm";
 import { useState, useTransition } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { addCategory, deleteCategory, renameCategory } from "../actions";
 type Category = { id: string; name: string };
 
 export function CategoryManager({ categories }: { categories: Category[] }) {
+  const confirm = useConfirm();
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -90,8 +92,8 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
                   size="icon-lg"
                   aria-label={`Delete ${c.name}`}
                   disabled={pending}
-                  onClick={() => {
-                    if (!window.confirm(`Delete the category "${c.name}"?`)) return;
+                  onClick={async () => {
+                    if (!(await confirm({ title: `Delete the category "${c.name}"?`, description: "Products in it are kept, with no category.", confirmLabel: "Delete", destructive: true }))) return;
                     run(() => deleteCategory(c.id), `Deleted "${c.name}"`);
                   }}
                 >

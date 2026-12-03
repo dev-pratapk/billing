@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Pencil, Plus, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { ProductsMenu } from "./_components/products-menu";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
 import { countProducts, listCategories, listProducts } from "@/lib/products/queries";
@@ -40,24 +41,18 @@ export default async function ProductsPage({
 
   return (
     <>
-      <PageHeader title="Products" description="Everything you sell, with stock per size and colour." />
-
-      <div className="mb-4 flex flex-wrap gap-3">
-        <Link href="/products/new" className="flex-1 sm:flex-none">
-          <Button className="h-12 w-full px-5 text-base">
-            <Plus className="size-5" />
-            Add product
-          </Button>
-        </Link>
-        <Link href="/products/stock" className="flex-1 sm:flex-none">
-          <Button variant="outline" className="h-12 w-full px-5 text-base">Stock in / adjust</Button>
-        </Link>
-        {me.role === "owner" && (
-          <Link href="/products/import" className="hidden sm:flex">
-            <Button variant="outline" className="h-12 w-full px-5 text-base">Import</Button>
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Products"
+        description="Everything you sell, with stock per size and colour."
+        actions={
+          <>
+            <Link href="/products/new" className={buttonVariants({ size: "xl" })}>
+              <Plus /> Add product
+            </Link>
+            <ProductsMenu owner={me.role === "owner"} />
+          </>
+        }
+      />
       <div className="mb-6">
         <ProductFilters q={q} category={category} sort={sort} stock={stock} view={view} categories={categories} />
       </div>
@@ -111,7 +106,7 @@ export default async function ProductsPage({
           })}
         </ul>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {products.map((p) => {
             const lowCount = p.variants.filter(
               (v) => v.stockQty <= (v.lowStockThreshold ?? DEFAULT_LOW_STOCK),

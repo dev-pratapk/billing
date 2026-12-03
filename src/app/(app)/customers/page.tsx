@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MessageCircle, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { MessageCircle, Plus, Search } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
@@ -31,24 +31,30 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Customers" description="Everyone billed with a phone number, and customers you add." />
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-        <form className="flex flex-1 gap-2" role="search">
-          <Input name="q" defaultValue={q} placeholder="Name or phone" aria-label="Search customers" className="h-12 flex-1 text-base" />
-          <Button type="submit" variant="outline" className="h-12 px-5 text-base">Search</Button>
-        </form>
-        <Link href="/customers/new" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-base text-primary-foreground">
-          <Plus className="size-5" /> Add customer
-        </Link>
-      </div>
+      <PageHeader
+        title="Customers"
+        description="Everyone billed with a phone number, and customers you add."
+        actions={
+          <Link href="/customers/new" className={buttonVariants({ size: "xl" })}>
+            <Plus /> Add customer
+          </Link>
+        }
+      />
+      <form className="mb-3 flex gap-2" role="search">
+        <label className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input name="q" defaultValue={q} placeholder="Name or phone" aria-label="Search customers" className="h-12 w-full pl-10 text-base" />
+        </label>
+        <Button type="submit" variant="outline" size="xl">Search</Button>
+      </form>
 
-      <nav aria-label="Customer filter" className="mb-4 flex flex-wrap gap-2">
+      <nav aria-label="Customer filter" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none]">
         {[{ v: 0, l: "Everyone" }, ...AWAY.map((d) => ({ v: d, l: `Not seen in ${d} days` }))].map((o) => (
           <Link
             key={o.v}
             href={o.v ? `/customers?away=${o.v}${q ? `&q=${encodeURIComponent(q)}` : ""}` : `/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`}
             aria-current={away === o.v ? "true" : undefined}
-            className={`inline-flex h-11 items-center rounded-full border px-4 text-base font-medium ${away === o.v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+            className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-base font-medium ${away === o.v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
           >
             {o.l}
           </Link>

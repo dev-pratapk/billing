@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/session";
 import type { Metadata } from "next";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DateField } from "@/components/date-field";
+import { FilterSheet } from "@/components/filter-sheet";
 import { PageHeader } from "@/components/page-header";
 import { daysSince, istToday } from "@/lib/billing/dates";
 import { getShopSettings } from "@/lib/shop/settings";
@@ -109,34 +110,31 @@ export default async function DashboardPage({
     <>
       <PageHeader title="Dashboard" description="Sales and stock at a glance. Paid bills only; refunds are taken off on the day they were given." />
 
-      <form className="mb-6 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap" role="search" aria-label="Date range">
-        <div className="col-span-2 flex flex-wrap gap-2" role="group" aria-label="Quick range">
+      <form id="dash-range" className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 md:p-4" role="search" aria-label="Date range">
+        <div className="flex flex-1 gap-2 md:flex-none" role="group" aria-label="Quick range">
           {[
             { v: "today", l: "Today" },
             { v: "week", l: "This week" },
             { v: "month", l: "This month" },
           ].map((o) => (
-            <Button
-              key={o.v}
-              type="submit"
-              name="range"
-              value={o.v}
-              variant={(sp.range ?? "today") === o.v ? "default" : "outline"}
-              className="h-12 px-4 text-base"
-            >
+            <Button key={o.v} type="submit" name="range" value={o.v} variant={(sp.range ?? "today") === o.v ? "default" : "outline"} size="xl" className="flex-1 px-3 md:flex-none">
               {o.l}
             </Button>
           ))}
         </div>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">From</span>
-          <Input type="date" name="from" defaultValue={period.from} max={today} className="h-12 text-base" />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">To</span>
-          <Input type="date" name="to" defaultValue={period.to} max={today} className="h-12 text-base" />
-        </label>
-        <Button type="submit" name="range" value="custom" variant="outline" className="h-12 px-4 text-base">Show dates</Button>
+        <div className="hidden items-end gap-3 md:flex">
+          <div className="w-44 space-y-1 text-sm"><span className="font-medium">From</span><DateField form="dash-range" name="from" label="From" defaultValue={period.from} max={today} /></div>
+          <div className="w-44 space-y-1 text-sm"><span className="font-medium">To</span><DateField form="dash-range" name="to" label="To" defaultValue={period.to} max={today} /></div>
+          <Button type="submit" name="range" value="custom" variant="outline" size="xl">Show dates</Button>
+        </div>
+        <FilterSheet active={sp.range === "custom" ? 1 : 0} title="Pick dates">
+          <form action="/dashboard" className="space-y-4">
+            <input type="hidden" name="range" value="custom" />
+            <div className="space-y-1 text-sm"><span className="font-medium">From</span><DateField name="from" label="From" defaultValue={period.from} max={today} /></div>
+            <div className="space-y-1 text-sm"><span className="font-medium">To</span><DateField name="to" label="To" defaultValue={period.to} max={today} /></div>
+            <Button type="submit" size="xl" className="w-full">Show dates</Button>
+          </form>
+        </FilterSheet>
       </form>
 
       {backupDue && (
@@ -145,7 +143,7 @@ export default async function DashboardPage({
             <span className="font-semibold">{backupDays === null ? "No backup taken yet." : `Last backup was ${backupDays} days ago.`}</span>{" "}
             <span className="text-muted-foreground">Download one and keep it in Google Drive or on your phone. It takes a few seconds.</span>
           </p>
-          <a href="/api/export/backup" download className="inline-flex h-12 items-center rounded-lg bg-primary px-5 text-base text-primary-foreground">Download backup</a>
+          <a href="/api/export/backup" download className={buttonVariants({ size: "xl" })}>Download backup</a>
         </div>
       )}
 
@@ -200,7 +198,7 @@ export default async function DashboardPage({
         </details>
       </section>
 
-      <section className="mb-8 grid gap-8 lg:grid-cols-2">
+      <section className="mb-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
         <div className="space-y-3">
           <h2 className="text-lg font-semibold">Payment split · {label}</h2>
           {payments.length === 0 ? (
@@ -231,7 +229,7 @@ export default async function DashboardPage({
         </div>
       </section>
 
-      <section className="mb-8 grid gap-8 lg:grid-cols-2">
+      <section className="mb-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
         <div>
           <h2 className="mb-3 text-lg font-semibold">Top 10 products · {label}</h2>
           {products.length === 0 ? (

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { Check, Copy, Download, FileText, Link2, MessageCircle, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { billFileName } from "@/lib/bill-pdf/names";
 import { downloadBlob, printBlob } from "@/lib/bill-pdf/client";
 import { renderBillPdf } from "@/lib/bill-pdf/render";
@@ -80,6 +80,19 @@ export function BillActions(p: Props) {
     });
   }
 
+  const [copied, setCopied] = useState(false);
+  function copyLink() {
+    const url = `${window.location.origin}/b/${p.shareToken}`;
+    navigator.clipboard?.writeText(url).then(
+      () => {
+        setCopied(true);
+        toast.success("Bill link copied");
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => fail("Could not copy. Use Open and copy the address."),
+    );
+  }
+
   function cancel() {
     startBusy(async () => {
       const res = await cancelBill(p.invoiceId);
@@ -93,22 +106,39 @@ export function BillActions(p: Props) {
   return (
     <section aria-label="Bill actions" className="space-y-4 rounded-xl border bg-card p-4">
       <h2 className="text-lg font-semibold">Bill actions</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={download}>Download PDF</Button>
-        <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={() => print("a4")}>Print A4</Button>
-        <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={() => print("thermal80")}>Print 80 mm</Button>
-        <Button className="h-12 text-base" disabled={busy || !paid || !phoneOk} onClick={whatsapp}>Send on WhatsApp</Button>
-      </div>
+      {paid && (
+        <Button size="xl" className="w-full" disabled={busy || !phoneOk} onClick={whatsapp}>
+          <MessageCircle /> Send on WhatsApp
+        </Button>
+      )}
       {paid && !phoneOk && <p className="text-sm text-muted-foreground">No phone number on this bill. Use Download PDF instead.</p>}
+      <div className="grid grid-cols-3 gap-2">
+        <Button variant="outline" className="h-16 flex-col gap-1 text-sm" disabled={busy} onClick={() => print("thermal80")}>
+          <Printer className="size-5" /> Print 80 mm
+        </Button>
+        <Button variant="outline" className="h-16 flex-col gap-1 text-sm" disabled={busy} onClick={() => print("a4")}>
+          <FileText className="size-5" /> Print A4
+        </Button>
+        <Button variant="outline" className="h-16 flex-col gap-1 text-sm" disabled={busy} onClick={download}>
+          <Download className="size-5" /> Download PDF
+        </Button>
+      </div>
       {p.shareToken && pdfStored && paid && (
-        <p className="break-all text-sm text-muted-foreground">
-          Bill link: <a href={`/b/${p.shareToken}`} target="_blank" rel="noreferrer" className="underline">/b/{p.shareToken}</a>
-        </p>
+        <div className="flex items-center gap-2 rounded-lg bg-muted/60 p-2 pl-3">
+          <Link2 className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Bill link</span>
+          <Button variant="outline" size="sm" className="h-9 px-3" onClick={copyLink}>
+            {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+          </Button>
+          <a href={`/b/${p.shareToken}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-9 px-3" })}>
+            Open
+          </a>
+        </div>
       )}
       {paid && !p.hasReturns && p.canCancel !== false && (
         <div className="border-t pt-4">
           <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <DialogTrigger render={<Button variant="destructive" className="h-12 w-full text-base sm:w-auto" disabled={busy} />}>
+            <DialogTrigger render={<Button variant="ghost" className="h-12 w-full text-base text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto" disabled={busy} />}>
               Cancel this bill
             </DialogTrigger>
             <DialogContent>
@@ -126,9 +156,7 @@ export function BillActions(p: Props) {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The bill is kept and marked cancelled, and stock is put back. <Link href="/bills" className="underline">Back to bills</Link>
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">The bill is kept and marked cancelled, and stock is put back.</p>
         </div>
       )}
       {paid && p.hasReturns && (

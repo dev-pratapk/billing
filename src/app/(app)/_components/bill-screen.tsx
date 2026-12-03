@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Camera, Minus, Pause, Plus, Search, ScanBarcode, Trash2, Volume2, VolumeX } from "lucide-react";
@@ -99,6 +100,7 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const off = useOffline();
   // One id per bill: a retried save (online, or later from the laptop) never makes a second bill
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const confirm = useConfirm();
 
   // Bill on the laptop when it is set up and the server can't be reached (never for an exchange)
   const local = !exchange && (localOnly || (off.configured && (off.online === false || (typeof navigator !== "undefined" && !navigator.onLine))));
@@ -235,7 +237,8 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       } else if (e.key === "Escape") {
         const target = e.target as HTMLElement;
         if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-        if (cart.length === 0 || window.confirm("Clear this bill?")) clearAll();
+        if (cart.length === 0) clearAll();
+        else void confirm({ title: "Clear this bill?", description: "All items on the screen are taken off.", confirmLabel: "Clear bill", destructive: true }).then((ok) => ok && clearAll());
       }
     }
     window.addEventListener("keydown", onKey);
@@ -577,11 +580,11 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const canSave = !saving && cart.length > 0 && Boolean(calc) && (!exchange || credit > 0);
 
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_320px] lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_320px] lg:grid-cols-[1fr_340px]">
       {cameraOpen && (
         <CameraScanner onCode={onCameraCode} onClose={() => setCameraOpen(false)} />
       )}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         {lastBill && <LastBillStrip bill={lastBill} onClose={() => setLastBill(null)} />}
         {afterJobs.map((j) => (
           <AfterSaveLazy
@@ -770,8 +773,8 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
                       variant="ghost"
                       className="size-12"
                       aria-label={`Delete held bill ${b.summary}`}
-                      onClick={() => {
-                        if (window.confirm("Delete this held bill? It was not saved as a sale.")) dropHeld(b.id);
+                      onClick={async () => {
+                        if (await confirm({ title: "Delete this held bill?", description: "It was not saved as a sale.", confirmLabel: "Delete", destructive: true })) dropHeld(b.id);
                       }}
                     >
                       <Trash2 className="size-5" />
@@ -854,9 +857,10 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
       {cart.length === 0 && !local && !exchange && quick.length > 0 && (
         <section aria-label="Quick add" className="space-y-2">
           <h3 className="text-sm font-semibold text-muted-foreground">Sold often. Tap to add</h3>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          {/* Phone: one row that scrolls sideways, so customer and payment stay close; wider: a grid */}
+          <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 xl:grid-cols-4 [scrollbar-width:none]">
             {quick.map((q) => (
-              <li key={q.variantId}>
+              <li key={q.variantId} className="w-40 shrink-0 snap-start sm:w-auto">
                 <button
                   type="button"
                   onClick={() => addVariant(q)}

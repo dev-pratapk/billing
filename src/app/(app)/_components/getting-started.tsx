@@ -12,7 +12,7 @@ export function GettingStarted({ steps }: { steps: Step[] }) {
       <p className="mb-3 text-sm text-muted-foreground">
         {left === 0 ? "All set. Save your first bill below." : `${left} step${left === 1 ? "" : "s"} before the first bill. Each takes a minute.`}
       </p>
-      <ol className="grid gap-2 md:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {steps.map((s) => (
           <li key={s.title} className="flex items-start gap-3 rounded-lg border bg-background p-3">
             {s.done ? (

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { lastBill, login, savedBillNo } from "./helpers";
+import { lastBill, login, savedBillNo, confirmBox } from "./helpers";
 
 // ADR 0018/0019: after Save the next bill starts at once; the laptop prints the bill itself and the
 // WhatsApp sender sends the message with the bill link. Runs the real sender in test mode (it writes
@@ -67,7 +67,7 @@ test.describe("automatic print and WhatsApp", () => {
         [p.rows[0].id]);
 
       await login(page);
-      await page.goto("/settings#sending");
+      await page.goto("/settings?tab=sending");
       const waKey = await setUp(page, "WhatsApp sender");
       await expect(page.getByRole("region", { name: "Printing" })).toContainText("--kiosk-printing");
 
@@ -144,7 +144,7 @@ test.describe("automatic print and WhatsApp", () => {
       await expect
         .poll(async () => (await pool.query(`select j.status from bill_jobs j join invoices i on i.id = j.invoice_id where i.invoice_no = $1`, [no2])).rows[0]?.status, { timeout: 30_000 })
         .toBe("failed");
-      await page.goto("/settings#sending");
+      await page.goto("/settings?tab=sending");
       const failed = page.getByRole("region", { name: "Not sent" });
       await expect(failed).toContainText(`${no2} · WhatsApp · `);
       await expect(failed).toContainText("is not on WhatsApp");
@@ -155,9 +155,9 @@ test.describe("automatic print and WhatsApp", () => {
       await expect(lastBill(page)).toContainText("no phone, not sent on WhatsApp");
 
       // Turning the sender off stops its key
-      await page.goto("/settings#sending");
-      page.once("dialog", (d) => void d.accept());
+      await page.goto("/settings?tab=sending");
       await page.getByRole("region", { name: "WhatsApp sender" }).getByRole("button", { name: "Turn off" }).click();
+      await confirmBox(page, "Turn off");
       await expect(page.getByRole("region", { name: "WhatsApp sender" }).getByRole("button", { name: "Set up" })).toBeVisible();
       expect((await request.post("/api/agent/heartbeat", { headers: { authorization: `Bearer ${waKey}` }, data: { state: "ready" } })).status()).toBe(401);
     } finally {

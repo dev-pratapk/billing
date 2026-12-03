@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/date-field";
 import { Label } from "@/components/ui/label";
 import { createPurchase, searchPurchaseVariants, type PurchaseVariant } from "../actions";
 
@@ -101,7 +102,7 @@ export function PurchaseForm() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bill-date" className="text-base">Bill date *</Label>
-          <Input id="bill-date" type="date" value={billDate} max={today()} onChange={(e) => setBillDate(e.target.value)} className="h-12 text-base" required />
+          <DateField id="bill-date" label="Bill date" value={billDate} max={today()} onChange={setBillDate} required />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="purchase-note" className="text-base">Note</Label>

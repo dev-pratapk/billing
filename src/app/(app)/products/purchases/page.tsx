@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { StockNav } from "../stock/_components/stock-nav";
+import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Pager } from "@/components/pager";
 import { pageInfo, parsePage } from "@/lib/paging";
 import { requireOwner } from "@/lib/session";
@@ -23,23 +26,15 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Link href="/products/stock" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Stock
-      </Link>
+      <StockNav current="purchases" />
       <PageHeader title="Purchases" description="Supplier bills. Saving one adds the stock and updates cost prices." />
       <div className="mb-6 flex flex-col gap-3 sm:flex-row">
         <form role="search" className="flex flex-1 gap-2">
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="Supplier or bill no."
-            aria-label="Search purchases"
-            className="h-12 min-w-0 flex-1 rounded-lg border bg-background px-3 text-base"
-          />
-          <button className="h-12 rounded-lg border px-4 text-base hover:bg-muted">Search</button>
+          <Input name="q" defaultValue={q} placeholder="Supplier or bill no." aria-label="Search purchases" className="h-12 min-w-0 flex-1 text-base" />
+          <button className={buttonVariants({ variant: "outline", size: "xl" })}>Search</button>
         </form>
-        <Link href="/products/purchases/new" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-base text-primary-foreground">
-          <Plus className="size-5" /> New purchase
+        <Link href="/products/purchases/new" className={buttonVariants({ size: "xl" })}>
+          <Plus /> New purchase
         </Link>
       </div>
 

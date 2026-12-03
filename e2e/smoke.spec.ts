@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, nav, OWNER } from "./helpers";
+import { login, OWNER, logOut, openNav } from "./helpers";
 
 test("logged-out visitors are sent to /login", async ({ page }) => {
   await page.goto("/products");
@@ -19,15 +19,16 @@ test("owner can log in, move between pages and log out", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
 
   await login(page);
-  for (const name of ["Products", "Bills", "Customers", "Dashboard"]) {
-    await nav(page).getByRole("link", { name }).click();
+  // Phones: what is not on the bottom bar is in the More sheet
+  for (const name of ["Products", "Bills", "Customers", "Dashboard", "Stock", "Settings", "New Bill"]) {
+    await openNav(page, name);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    // On a phone the layout viewport grows with the page, so compare with the screen the person sees
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > Math.round(window.visualViewport?.width ?? innerWidth) + 1);
+    expect(overflow, `no horizontal scroll on ${name}`).toBe(false);
   }
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-  expect(overflow, "no horizontal scroll").toBe(false);
 
-  page.once("dialog", (d) => void d.accept()); // "Log out?" asks first
-  await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
+  await logOut(page); // "Log out?" asks first
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
 });

@@ -2,7 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
+import { FilterSheet } from "@/components/filter-sheet";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -49,74 +51,87 @@ export function ProductFilters({
     return () => clearTimeout(t);
   }, [text, cat, order, stockF, viewF, q, category, sort, stock, view, pathname, router]);
 
-  return (
-    <form className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center" role="search" onSubmit={(e) => e.preventDefault()}>
-      <Input
-        name="q"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Search name, barcode, size or colour"
-        aria-label="Search products"
-        className="col-span-2 h-12 w-full text-base sm:basis-full"
-        aria-busy={pending}
-      />
-      <select
-        name="category"
-        value={cat}
-        onChange={(e) => setCat(e.target.value)}
-        aria-label="Filter by category"
-        className="h-12 min-w-0 rounded-lg border bg-background px-3 text-base"
-      >
-        <option value="">All categories</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
-        ))}
-      </select>
-      <select
-        name="sort"
-        value={order}
-        onChange={(e) => setOrder(e.target.value)}
-        aria-label="Sort products"
-        className="h-12 min-w-0 rounded-lg border bg-background px-3 text-base"
-      >
-        <option value="">Newest first</option>
-        <option value="name">Name A–Z</option>
-      </select>
-      <div role="group" aria-label="Stock filter" className="col-span-2 inline-flex overflow-hidden rounded-lg border sm:col-span-1">
-        {[
-          ["", "All"],
-          ["low", "Low stock"],
-          ["out", "Out of stock"],
-        ].map(([v, l]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={stockF === v}
-            onClick={() => setStockF(v)}
-            className={`h-12 flex-1 px-3 text-base font-medium sm:flex-none ${stockF === v ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      <div role="group" aria-label="View" className="col-span-2 inline-flex overflow-hidden rounded-lg border sm:col-span-1 sm:ml-auto">
-        {[
+  const category_ = (
+    <NativeSelect name="category" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
+      <option value="">All categories</option>
+      {categories.map((c) => (
+        <option key={c.id} value={c.id}>{c.name}</option>
+      ))}
+    </NativeSelect>
+  );
+  const sort_ = (
+    <NativeSelect name="sort" value={order} onChange={(e) => setOrder(e.target.value)} aria-label="Sort products">
+      <option value="">Newest first</option>
+      <option value="name">Name A–Z</option>
+    </NativeSelect>
+  );
+  const view_ = (
+    <div role="group" aria-label="View" className="inline-flex h-12 w-full overflow-hidden rounded-lg border md:w-auto">
+      {(
+        [
           ["", "Cards", LayoutGrid],
           ["list", "List", List],
-        ].map(([v, l, Icon]) => {
-          const I = Icon as typeof List;
-          return (
+        ] as const
+      ).map(([v, l, I]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={viewF === v}
+          onClick={() => setViewF(v)}
+          className={`inline-flex flex-1 items-center justify-center gap-1.5 px-4 text-base font-medium ${viewF === v ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
+        >
+          <I className="size-4" /> {l}
+        </button>
+      ))}
+    </div>
+  );
+  const active = (cat ? 1 : 0) + (order ? 1 : 0);
+
+  return (
+    <form className="space-y-3" role="search" onSubmit={(e) => e.preventDefault()}>
+      <div className="flex gap-2">
+        <label className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            name="q"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Search name, barcode, size or colour"
+            aria-label="Search products"
+            className="h-12 w-full pl-10 text-base"
+            aria-busy={pending}
+          />
+        </label>
+        <FilterSheet active={active} title="Filters">
+          <label className="block space-y-1 text-sm"><span className="font-medium">Category</span>{category_}</label>
+          <label className="block space-y-1 text-sm"><span className="font-medium">Order</span>{sort_}</label>
+          <div className="space-y-1 text-sm"><span className="font-medium">Show as</span>{view_}</div>
+          <button type="button" data-close className="h-12 w-full rounded-lg bg-primary text-base font-medium text-primary-foreground">Done</button>
+        </FilterSheet>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Stock filter" className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0 [scrollbar-width:none]">
+          {[
+            ["", "All"],
+            ["low", "Low stock"],
+            ["out", "Out of stock"],
+          ].map(([v, l]) => (
             <button
-              key={v as string}
+              key={v}
               type="button"
-              aria-pressed={viewF === v}
-              onClick={() => setViewF(v as string)}
-              className={`inline-flex h-12 flex-1 items-center justify-center gap-1.5 px-3 text-base font-medium sm:flex-none ${viewF === v ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
+              aria-pressed={stockF === v}
+              onClick={() => setStockF(v)}
+              className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-base font-medium ${stockF === v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
             >
-              <I className="size-4" /> {l as string}
+              {l}
             </button>
-          );
-        })}
+          ))}
+        </div>
+        <div className="hidden flex-1 items-center justify-end gap-3 md:flex">
+          <div className="w-48">{category_}</div>
+          <div className="w-44">{sort_}</div>
+          {view_}
+        </div>
       </div>
     </form>
   );

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
+  // The dev "N" bubble sat on top of the New Bill tab on phones
+  devIndicators: false,
   // scripts/verify.sh runs a second dev server for the tests (own database, ADR 0014);
   // it needs its own build folder so it does not clash with a running `pnpm dev`.
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),

@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { login } from "./helpers";
+import { login, confirmBox, logOut, productView } from "./helpers";
 
 // UX polish batch (ADR 0021): dashboard, products list and filters, bills chips and totals,
 // customers not seen, quick tiles on New Bill, backup reminder, logout confirm.
@@ -65,8 +65,8 @@ test.describe("dashboard", () => {
       await expect(deadSection).toContainText("₹39,996.00");
 
       // Set all to 0 (asks first), as a stock count
-      page.once("dialog", (d) => void d.accept());
       await alert.getByRole("button", { name: "Set all to 0" }).click();
+      await confirmBox(page, "Set to 0");
       await expect.poll(async () => (await p.query(`select stock_qty from product_variants where id = $1`, [neg.id])).rows[0].stock_qty, { timeout: 15_000 }).toBe(0);
       const mv = await p.query(`select type, qty_change, note from stock_movements where variant_id = $1`, [neg.id]);
       expect(mv.rows).toEqual([{ type: "adjustment", qty_change: 3, note: "Stock count: Below zero set to 0" }]);
@@ -112,7 +112,7 @@ test.describe("products screen", () => {
       await page.waitForLoadState("networkidle");
       await expect(page.getByLabel("Search products")).toHaveAttribute("placeholder", "Search name, barcode, size or colour");
       const box = await page.getByLabel("Search products").boundingBox();
-      expect(box!.width).toBeGreaterThan(300);
+      expect(box!.width).toBeGreaterThan(240); // shares the row with the Filters button on phones
 
       const group = page.getByRole("group", { name: "Stock filter" });
       await group.getByRole("button", { name: "Low stock" }).click();
@@ -127,7 +127,7 @@ test.describe("products screen", () => {
 
       // List view keeps the filters and shows one row per product
       await group.getByRole("button", { name: "All" }).click();
-      await page.getByRole("group", { name: "View" }).getByRole("button", { name: "List" }).click();
+      await productView(page, "List");
       await expect(page).toHaveURL(/view=list/);
       const list = page.getByRole("list", { name: "Products list" });
       await expect(list.locator("li")).toHaveCount(3);
@@ -234,8 +234,7 @@ test.describe("New Bill", () => {
       await expect(page.getByRole("region", { name: "Quick add" })).toHaveCount(0); // the bill has an item now
 
       // Logging out asks first; "Cancel" keeps you in
-      page.once("dialog", (d) => void d.dismiss());
-      await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
+      await logOut(page, "Stay");
       await expect(page).toHaveURL(/localhost:\d+\/$/);
       await expect(page.getByLabel("Items in this bill").locator("li")).toHaveCount(1);
       // The scan sound button can be turned off and keeps its state

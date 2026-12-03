@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -51,7 +52,7 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {(["whatsapp"] as const).map((kind) => (
           <AgentCard
             key={kind}
@@ -153,6 +154,7 @@ function AgentCard({
   onCreate: (name: string) => void;
   onTurnOff: (id: string) => void;
 }) {
+  const confirm = useConfirm();
   const k = KINDS[kind];
   const Icon = k.icon;
   const [name, setName] = useState<string>(k.defaultName);
@@ -191,8 +193,8 @@ function AgentCard({
             variant="outline"
             className="h-10"
             disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Turn off "${agent.name}"? Its login stops working. You can set up a new one.`)) onTurnOff(agent.id);
+            onClick={async () => {
+              if (await confirm({ title: `Turn off "${agent.name}"?`, description: "Its login stops working. You can set up a new one.", confirmLabel: "Turn off", destructive: true })) onTurnOff(agent.id);
             }}
           >
             Turn off

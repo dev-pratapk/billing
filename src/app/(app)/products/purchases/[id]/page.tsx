@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Tag } from "lucide-react";
+import { Tag } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { requireOwner } from "@/lib/session";
 import { getPurchase } from "@/lib/stock/queries";
@@ -26,10 +26,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
 
   return (
     <>
-      <Link href="/products/purchases" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Purchases
-      </Link>
-      <PageHeader title={`${p.supplier}${p.billNo ? ` · bill ${p.billNo}` : ""}`} description={`Bill date ${day.format(new Date(p.billDate))}`} />
+      <PageHeader back={{ href: "/products/purchases", label: "Purchases" }} title={`${p.supplier}${p.billNo ? ` · bill ${p.billNo}` : ""}`} description={`Bill date ${day.format(new Date(p.billDate))}`} />
 
       {sp.saved && (
         <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/5 p-3">

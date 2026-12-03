@@ -42,5 +42,5 @@ test("a product card links to its labels; stock and settings pages help find thi
 
   await page.goto("/settings");
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Categories" }).click();
-  await expect(page).toHaveURL(/#categories$/);
+  await expect(page).toHaveURL(/tab=categories$/);
 });

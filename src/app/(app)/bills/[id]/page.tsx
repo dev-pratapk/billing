@@ -5,8 +5,8 @@ import { paymentText } from "@/lib/billing/payments";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { getBillDocument } from "@/lib/billing/document";
 import { formatPaise } from "@/lib/billing/money";
@@ -35,20 +35,24 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Link href="/bills" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Bills
-      </Link>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <PageHeader title={doc.invoiceNo} description={when.format(new Date(doc.invoiceDate))} />
-        {doc.status === "cancelled" && <Badge variant="destructive">CANCELLED</Badge>}
-        {doc.status === "paid" && refundedPaise > 0 && <Badge variant="secondary">RETURNED</Badge>}
-      </div>
+      <PageHeader
+        back={{ href: "/bills", label: "Bills" }}
+        title={doc.invoiceNo}
+        description={`${when.format(new Date(doc.invoiceDate))} · ${doc.customer?.name ?? doc.customer?.phone ?? "Walk-in"}`}
+        actions={
+          doc.status === "cancelled" ? (
+            <Badge variant="destructive" className="h-8 px-3 text-sm">CANCELLED</Badge>
+          ) : refundedPaise > 0 ? (
+            <Badge variant="secondary" className="h-8 px-3 text-sm">RETURNED</Badge>
+          ) : undefined
+        }
+      />
 
       {review && (
         <ReviewNote invoiceId={id} note={review.note} needsReview={review.needsReview} offline={review.offline} canMark={me.role === "owner"} />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-3 text-lg font-semibold">Items</h2>
           <ul className="divide-y">
@@ -171,7 +175,7 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
             <div className="border-t pt-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-medium">Record a return</h3>
-                <Link href={`/bills/${id}/exchange`} className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">
+                <Link href={`/bills/${id}/exchange`} className={buttonVariants({ variant: "outline", size: "xl" })}>
                   Exchange for other items
                 </Link>
               </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSelect } from "@/components/ui/native-select";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, X } from "lucide-react";
 import { downloadBlob } from "@/lib/bill-pdf/client";
@@ -124,16 +125,15 @@ export function LabelPrinter({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="template" className="text-base font-medium">Label size</label>
-            <select
+            <NativeSelect
               id="template"
               value={template.id}
               onChange={(e) => chooseTemplate(e.target.value)}
-              className="h-12 w-full rounded-lg border bg-background px-3 text-base"
             >
               {LABEL_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
-            </select>
+            </NativeSelect>
             <p className="text-sm text-muted-foreground">{template.hint}</p>
           </div>
           <div className="space-y-1.5">

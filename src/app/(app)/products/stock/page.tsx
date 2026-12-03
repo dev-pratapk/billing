@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { ArrowLeft, ClipboardCheck, ReceiptText } from "lucide-react";
+import { ReceiptText } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { StockNav } from "./_components/stock-nav";
 import { PageHeader } from "@/components/page-header";
 import { callSql } from "@/db";
 import { getShopSettings } from "@/lib/shop/settings";
@@ -41,23 +43,20 @@ export default async function StockPage() {
 
   return (
     <>
-      <Link href="/products" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Products
-      </Link>
-      <PageHeader title="Stock" description="Add stock, record returns and damage, or correct a count." />
+      <StockNav current="stock" role={me.role} />
+      <PageHeader
+        title="Stock"
+        description="Add stock, record returns and damage, or correct a count."
+        actions={
+          owner && (
+            <Link href="/products/purchases/new" className={buttonVariants({ size: "xl" })}>
+              <ReceiptText /> New purchase
+            </Link>
+          )
+        }
+      />
       {owner && (
         <div className="mb-6 space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-            <Link href="/products/purchases/new" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-base hover:bg-muted">
-              <ReceiptText className="size-5" /> Purchase entry
-            </Link>
-            <Link href="/products/stock/count" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-base hover:bg-muted">
-              <ClipboardCheck className="size-5" /> Stock count
-            </Link>
-            <Link href="/products/purchases" className="col-span-2 inline-flex h-12 items-center justify-center rounded-lg px-4 text-base text-muted-foreground underline-offset-4 hover:underline sm:col-span-1">
-              Past purchases
-            </Link>
-          </div>
           {value && (
             <section aria-label="Stock value" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="rounded-xl border bg-card p-3">
@@ -81,10 +80,13 @@ export default async function StockPage() {
           )}
         </div>
       )}
-      <StockForm />
+      <section aria-label="Stock in or adjust" className="space-y-2">
+        <h2 className="text-lg font-semibold">Stock in or adjust one item</h2>
+        <StockForm />
+      </section>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section aria-label="Low stock" className="space-y-3">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section aria-label="Low stock" className="min-w-0 space-y-3">
           <h2 className="text-lg font-semibold">Low stock now</h2>
           {low.length === 0 ? (
             <p className="rounded-xl border border-dashed p-6 text-center text-muted-foreground">Nothing is low. Good.</p>
@@ -107,7 +109,7 @@ export default async function StockPage() {
           )}
         </section>
 
-        <section aria-label="Recent stock changes" className="space-y-3">
+        <section aria-label="Recent stock changes" className="min-w-0 space-y-3">
           <h2 className="text-lg font-semibold">Recent stock changes</h2>
           {recent.length === 0 ? (
             <p className="rounded-xl border border-dashed p-6 text-center text-muted-foreground">No stock changes yet.</p>

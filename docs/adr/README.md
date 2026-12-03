@@ -27,6 +27,7 @@ supersedes the old one; don't edit history.
 | [0019](0019-print-in-browser-whatsapp-link-only.md) | Print in the browser right after Save (Chrome kiosk printing); WhatsApp sends the bill link only; printer agent removed | Accepted |
 | [0020](0020-receipt-design-12a.md) | 80 mm receipt design 12A: logo in greys, embedded fonts with ₹, QR to the bill link, big logos shrunk on upload | Accepted |
 | [0021](0021-ux-polish.md) | Dashboard (profit, vs before, cash, dead stock, backup reminder), product filters and list, bill chips and totals, customers not seen, quick tiles and scan sound | Accepted |
+| [0022](0022-a4-bill-p1.md) | A4 bill design P1 "Rose Royale": pink and gold, tagline, amount in words, QR to the bill link | Accepted |
+| [0023](0023-app-structure.md) | App structure: grouped navigation, phone More sheet, section tabs, in-app confirm boxes, filters in a sheet, dd MMM yyyy date picker | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.
-- [0022](0022-a4-bill-p1.md) A4 bill design P1 "Rose Royale"

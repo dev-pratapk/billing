@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Copy, Tag } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { getProductForEdit, listCategories } from "@/lib/products/queries";
 import { ProductForm } from "../_components/product-form";
 import { ProductPhoto } from "../_components/product-photo";
@@ -25,20 +26,21 @@ export default async function EditProductPage({
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="Edit product" description="Change details and prices. Stock is changed on the Stock screen." />
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/products/labels?product=${product.id}`} className="inline-flex h-12 items-center gap-2 rounded-lg border px-4 text-base hover:bg-muted">
-            <Tag className="size-5" /> Print labels
-          </Link>
-          <Link href="/products/stock" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">
-            Stock in / adjust
-          </Link>
-          <Link href={`/products/new?from=${product.id}`} className="inline-flex h-12 items-center gap-2 rounded-lg border px-4 text-base hover:bg-muted">
-            <Copy className="size-5" /> Copy
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        back={{ href: "/products", label: "Products" }}
+        title="Edit product"
+        description="Change details and prices. Stock is changed on the Stock screen."
+        actions={
+          <>
+            <Link href={`/products/labels?product=${product.id}`} className={buttonVariants({ variant: "outline", size: "xl" })}>
+              <Tag /> Print labels
+            </Link>
+            <Link href={`/products/new?from=${product.id}`} className={buttonVariants({ variant: "outline", size: "xl" })}>
+              <Copy /> Copy
+            </Link>
+          </>
+        }
+      />
       <div className="mb-6">
         <ProductPhoto productId={product.id} imageKey={product.imageKey} />
       </div>

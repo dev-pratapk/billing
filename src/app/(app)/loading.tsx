@@ -8,7 +8,7 @@ export default function Loading() {
         <div className="h-4 w-72 max-w-full rounded bg-muted" />
       </div>
       <div className="h-12 rounded-lg bg-muted" />
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="h-28 rounded-xl bg-muted" />
         ))}

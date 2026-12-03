@@ -38,7 +38,7 @@ test.describe("stock tools", () => {
       ]);
       await login(page);
       await page.goto("/products/stock");
-      await page.getByRole("link", { name: "Purchase entry" }).click();
+      await page.getByRole("link", { name: "New purchase" }).click();
       await expect(page).toHaveURL(/\/products\/purchases\/new/);
       await page.waitForLoadState("networkidle");
 
@@ -103,7 +103,7 @@ test.describe("stock tools", () => {
       await expect(value).toContainText("Pieces in stock");
       await expect(value).toContainText("Items without cost price");
 
-      await page.getByRole("link", { name: "Stock count", exact: true }).click();
+      await page.getByRole("navigation", { name: "Stock sections" }).getByRole("link", { name: "Stock count" }).click();
       await expect(page).toHaveURL(/\/products\/stock\/count/);
       const scan = page.getByLabel("Scan or search");
       for (let i = 0; i < 3; i++) {

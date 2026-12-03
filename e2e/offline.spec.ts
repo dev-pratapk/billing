@@ -20,7 +20,7 @@ const bar = (page: Page) => page.getByRole("status", { name: "Offline billing st
 /** Owner turns offline billing on for this browser ("the laptop"). */
 async function setUpLaptop(page: Page) {
   await login(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=offline");
   await page.getByLabel("Name for this laptop").fill(`Counter ${uniq()}`);
   await page.getByRole("button", { name: "Use this laptop for offline billing" }).click();
   await expect(page.getByText("This laptop can now bill without internet.")).toBeVisible();
@@ -132,7 +132,7 @@ test.describe("offline billing", () => {
     await page.goto("/bills/day-end");
     await expect(page.getByText("Not final yet: 2 bills are still waiting on this laptop.")).toBeVisible();
     // Offline billing can't be turned off on this laptop while bills are waiting
-    await page.goto("/settings");
+    await page.goto("/settings?tab=offline");
     await page.getByRole("button", { name: "Turn off offline billing on this laptop" }).click();
     await expect(page.getByText("Bills are still waiting on this laptop. Connect to the internet and let them sync first.")).toBeVisible();
 
@@ -237,7 +237,7 @@ test.describe("offline billing", () => {
       const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put([], "used");
       await new Promise((r) => (tx.oncomplete = r));`);
     await context.setOffline(false);
-    await page.goto("/settings");
+    await page.goto("/settings?tab=offline");
     await page.getByRole("button", { name: "Turn off offline billing on this laptop" }).click();
     await expect(page.getByText(/Offline billing turned off\. \d+ unused bill numbers are now void\./)).toBeVisible();
     await expect(page.getByRole("button", { name: "Use this laptop for offline billing" })).toBeVisible();

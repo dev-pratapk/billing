@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { listProducts } from "@/lib/products/queries";
 import { getShopSettings } from "@/lib/shop/settings";
@@ -44,11 +42,8 @@ export default async function LabelsPage({
       : {};
   return (
     <>
-      <Link href="/products" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground print:hidden">
-        <ArrowLeft className="size-5" /> Products
-      </Link>
       <div className="print:hidden">
-        <PageHeader title="Print labels" description="Find each size or colour and pick how many labels you need." />
+        <PageHeader back={{ href: "/products", label: "Products" }} title="Print labels" description="Find each size or colour and pick how many labels you need." />
       </div>
       <LabelPrinter initial={initial} preselect={preselect} shopName={shop.shopName ?? "VGR Boutique"} />
     </>

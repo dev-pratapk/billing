@@ -81,7 +81,7 @@ export function ImportScreen() {
 
   return (
     <div className="space-y-6">
-      <ol className="grid gap-3 md:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <li className="space-y-3 rounded-xl border bg-card p-4">
           <p className="font-semibold">1. Get the template</p>
           <p className="text-sm text-muted-foreground">

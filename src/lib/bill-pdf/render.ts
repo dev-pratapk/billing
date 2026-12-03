@@ -98,7 +98,6 @@ function layoutA4(doc: BillDocument): jsPDF {
   registerBillFonts(pdf);
   pdf.setProperties({ title: `Bill ${doc.invoiceNo}`, subject: doc.shop.name, creator: doc.shop.name });
   const W = 210;
-  const H = 297;
   const L = 12;
   const R = W - 12;
   const font = (family: "Manrope" | "ManropeX" | "Cinzel" | "Cormorant" | "GreatVibes", style: "normal" | "bold" | "italic", size: number) => {

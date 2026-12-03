@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ function load(): Counted[] {
 }
 
 export function CountScreen() {
+  const confirm = useConfirm();
   // Loaded without server rendering (count-screen-lazy), so the saved count is read straight away
   const [items, setItems] = useState<Counted[]>(load);
   const [query, setQuery] = useState("");
@@ -204,8 +206,8 @@ export function CountScreen() {
                 type="button"
                 variant="outline"
                 className="h-12 px-4 text-base"
-                onClick={() => {
-                  if (window.confirm("Throw away this count? Nothing will be changed.")) setItems([]);
+                onClick={async () => {
+                  if (await confirm({ title: "Throw away this count?", description: "Nothing will be changed.", confirmLabel: "Throw away", destructive: true })) setItems([]);
                 }}
               >
                 Start over

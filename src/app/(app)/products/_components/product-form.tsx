@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -206,20 +207,19 @@ export function ProductForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="category" className="text-base">Category</Label>
-          <select
+          <NativeSelect
             id="category"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="h-12 w-full rounded-lg border bg-background px-3 text-base"
           >
             <option value="">No category</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
-          </select>
+          </NativeSelect>
           {categories.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No categories yet. <Link href="/settings" className="underline">Add them in Settings</Link>.
+              No categories yet. <Link href="/settings?tab=categories" className="underline">Add them in Settings</Link>.
             </p>
           )}
         </div>

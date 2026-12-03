@@ -5,6 +5,16 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · App structure clean-up (ADR 0023)
+
+- Reviewed every screen on desktop and phone. Grouped sidebar with account menu; phone bottom bar with
+  a More sheet; Stock is now a main place. Section tabs for Bills, Stock and Settings (Settings split
+  into tabs). In-app confirm boxes replace browser confirms. Date picker shows "03 Dec 2026".
+  Filters move to a bottom sheet on phones. Bill screen actions regrouped, bill link is Copy / Open.
+- New shadcn parts: sheet, dropdown-menu, alert-dialog, tabs, popover, calendar, avatar, native-select
+  (adds react-day-picker and date-fns, browser only).
+- Fixed: New Bill scrolled sideways on phones (grid column without min-w-0).
+
 ## 2026-12-03 · A4 bill design P1 "Rose Royale" (ADR 0022)
 
 - Owner confirmed P1. A4 bill (print, download, WhatsApp link PDF) rewritten in `src/lib/bill-pdf/render.ts`:

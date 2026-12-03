@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getBillDocument } from "@/lib/billing/document";
 import { getBillReturnState } from "@/lib/returns/queries";
@@ -19,8 +19,8 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
   if (!doc || !state) notFound();
 
   const back = (
-    <Link href={`/bills/${id}`} className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="size-5" /> {doc.invoiceNo}
+    <Link href={`/bills/${id}`} className="-ml-1 mb-3 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground">
+      <ChevronLeft className="size-4" /> {doc.invoiceNo}
     </Link>
   );
   const left = state.items.some((it) => it.qty - it.returnedQty > 0);

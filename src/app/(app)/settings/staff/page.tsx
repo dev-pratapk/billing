@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { SettingsNav } from "../_components/settings-nav";
 import { PageHeader } from "@/components/page-header";
 import { requireOwner } from "@/lib/session";
 import { listUsers } from "@/lib/staff/manage";
@@ -13,9 +12,7 @@ export default async function StaffPage() {
   const users = await listUsers();
   return (
     <>
-      <Link href="/settings" className="mb-4 inline-flex items-center gap-1 text-base text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-5" /> Settings
-      </Link>
+      <SettingsNav current="staff" />
       <PageHeader title="Staff logins" description="Give each person at the counter their own login. Turn a login off when someone leaves." />
       <StaffManager
         meId={me.id}

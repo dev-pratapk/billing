@@ -39,7 +39,7 @@ test.describe("staff logins", () => {
   test("the owner adds a staff login; staff can bill but not open owner pages", async ({ page }) => {
     await login(page);
     await page.goto("/settings");
-    await page.getByRole("link", { name: "Manage staff logins" }).click();
+    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Staff logins" }).click();
     await page.getByLabel("Name", { exact: true }).fill(staff.name);
     await page.getByLabel("Email", { exact: true }).fill(staff.email);
     await page.getByLabel("Password", { exact: true }).fill(staff.password);
@@ -51,7 +51,9 @@ test.describe("staff logins", () => {
     await expect(page.getByRole("heading", { name: "New Bill" })).toBeVisible();
     await expect(nav(page).getByRole("link", { name: "Dashboard" })).toHaveCount(0);
     await expect(nav(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).first().click();
     await expect(page.getByText(`${staff.name} · Staff`)).toBeVisible();
+    await page.keyboard.press("Escape");
 
     for (const path of ["/dashboard", "/settings", "/settings/staff"]) {
       await page.goto(path);

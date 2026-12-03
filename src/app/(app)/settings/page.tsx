@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { listCategories } from "@/lib/products/queries";
 import { getShopSettings } from "@/lib/shop/settings";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Download } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DateField } from "@/components/date-field";
+import { SETTINGS_TABS, SettingsNav, type SettingsTab } from "./_components/settings-nav";
 import { requireOwner } from "@/lib/session";
 import { CategoryManager } from "./_components/category-manager";
 import { ShopForm } from "./_components/shop-form";
@@ -16,90 +18,81 @@ import { sendingStatus } from "./agent-actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
-  await requireOwner();
-  const [categories, shop, devices, sending] = await Promise.all([listCategories(), getShopSettings(), activeDevices(), sendingStatus()]);
+const isTab = (v: string | undefined): v is SettingsTab => SETTINGS_TABS.some((t) => t.key === v && t.key !== "staff");
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const [sp] = await Promise.all([searchParams, requireOwner()]);
+  const tab: SettingsTab = isTab(sp.tab) ? sp.tab : "shop";
   return (
     <>
-      <PageHeader title="Settings" description="Shop details and the lists the shop uses." />
+      <SettingsNav current={tab} />
+      <PageHeader title="Settings" description={DESCRIPTIONS[tab]} />
+      {tab === "shop" && <ShopTab />}
+      {tab === "sending" && <AutomaticSending initial={await sendingStatus()} />}
+      {tab === "offline" && <OfflineTab />}
+      {tab === "returns" && <ReturnsTab />}
+      {tab === "categories" && <CategoryManager categories={await listCategories()} />}
+      {tab === "backup" && <BackupTab />}
+    </>
+  );
+}
 
-      <nav aria-label="Settings sections" className="mb-6 flex flex-wrap gap-2">
-        {[
-          ["#shop", "Shop details"],
-          ["#staff", "Staff logins"],
-          ["#sending", "Print & WhatsApp"],
-          ["#offline", "Offline billing"],
-          ["#logo", "Logo"],
-          ["#returns", "Returns"],
-          ["#categories", "Categories"],
-          ["#export", "Export & backup"],
-        ].map(([href, label]) => (
-          <a key={href} href={href} className="inline-flex h-10 items-center rounded-full border bg-card px-4 text-sm font-medium hover:bg-muted">
-            {label}
-          </a>
-        ))}
-      </nav>
+const DESCRIPTIONS: Record<SettingsTab, string> = {
+  shop: "Name, address and phones on every bill, the bill wording, and the logo.",
+  sending: "After Save, bills print and go to the customer on WhatsApp by themselves. Tick them on the bill screen under \"After saving\".",
+  staff: "",
+  offline: "Let a laptop keep billing when the internet is down.",
+  returns: "How many days customers have to bring items back, and who may give money back.",
+  categories: "Used to group products. A category that still has products can't be deleted.",
+  backup: "Files open in Excel or Google Sheets. Bills and items use the dates you choose (IST days).",
+};
 
-      <section id="shop" className="scroll-mt-4 mb-10 space-y-3">
-        <h2 className="text-lg font-semibold">Shop details</h2>
-        <ShopForm shop={shop} />
-      </section>
-
-      <section id="staff" className="scroll-mt-4 mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-        <div>
-          <h2 className="text-lg font-semibold">Staff logins</h2>
-          <p className="text-sm text-muted-foreground">Add a login for each person, reset a password, or turn a login off.</p>
-        </div>
-        <Link href="/settings/staff" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Manage staff logins</Link>
-      </section>
-
-      <section id="sending" className="scroll-mt-4 mb-10 space-y-3">
-        <h2 className="text-lg font-semibold">Automatic print & WhatsApp</h2>
-        <p className="text-sm text-muted-foreground">After Save, bills print and go to the customer on WhatsApp by themselves. Tick them on the bill screen under &quot;After saving&quot;.</p>
-        <AutomaticSending initial={sending} />
-      </section>
-
-      <section id="offline" className="scroll-mt-4 mb-10 space-y-3">
-        <h2 className="text-lg font-semibold">Offline billing</h2>
-        <OfflineSetup devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt ? d.lastSeenAt.toISOString() : null }))} />
-      </section>
-
-      <section id="logo" className="scroll-mt-4 mb-10 space-y-3">
-        <h2 className="text-lg font-semibold">Logo</h2>
+async function ShopTab() {
+  const shop = await getShopSettings();
+  return (
+    <div className="space-y-10">
+      <ShopForm shop={shop} />
+      <section aria-labelledby="logo-h" className="space-y-3">
+        <h2 id="logo-h" className="text-lg font-semibold">Logo</h2>
         <LogoForm logoKey={shop.logoKey} />
       </section>
+    </div>
+  );
+}
 
-      <section id="returns" className="scroll-mt-4 mb-10 space-y-3">
-        <h2 className="text-lg font-semibold">Returns and refunds</h2>
-        <ReturnForm returnWindowDays={shop.returnWindowDays} refundPermission={shop.refundPermission} />
-      </section>
+async function OfflineTab() {
+  const devices = await activeDevices();
+  return <OfflineSetup devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt ? d.lastSeenAt.toISOString() : null }))} />;
+}
 
-      <section id="categories" className="scroll-mt-4 space-y-3">
-        <h2 className="text-lg font-semibold">Categories</h2>
-        <p className="text-sm text-muted-foreground">
-          Used to group products. A category that still has products can&apos;t be deleted.
-        </p>
-        <CategoryManager categories={categories} />
-      </section>
+async function ReturnsTab() {
+  const shop = await getShopSettings();
+  return <ReturnForm returnWindowDays={shop.returnWindowDays} refundPermission={shop.refundPermission} />;
+}
 
-      <section id="export" className="scroll-mt-4 mt-10 space-y-4">
-        <h2 className="text-lg font-semibold">Export and backup</h2>
-        <p className="text-sm text-muted-foreground">Files open in Excel or Google Sheets. Bills and items use the dates you choose (IST days).</p>
-        <form action="/api/export/bills" method="get" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]">
-          <label className="space-y-1 text-sm"><span className="font-medium">From</span><input type="date" name="from" className="h-12 w-full rounded-lg border bg-background px-3 text-base" /></label>
-          <label className="space-y-1 text-sm"><span className="font-medium">To</span><input type="date" name="to" className="h-12 w-full rounded-lg border bg-background px-3 text-base" /></label>
-          <div className="flex flex-wrap items-end gap-2">
-            <Button type="submit" variant="outline" className="h-12 text-base">Bills CSV</Button>
-            <Button type="submit" variant="outline" className="h-12 text-base" formAction="/api/export/items">Items CSV</Button>
-            <Button type="submit" variant="outline" className="h-12 text-base" formAction="/api/export/returns">Returns CSV</Button>
+function BackupTab() {
+  return (
+    <div className="space-y-6">
+      <section aria-labelledby="csv-h" className="space-y-3">
+        <h2 id="csv-h" className="text-lg font-semibold">Bills, items and returns</h2>
+        <form id="export-form" action="/api/export/bills" method="get" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <div className="space-y-1 text-sm"><span className="font-medium">From</span><DateField name="from" label="From" placeholder="First bill" clearable /></div>
+          <div className="space-y-1 text-sm"><span className="font-medium">To</span><DateField name="to" label="To" placeholder="Today" clearable /></div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="outline" size="xl"><Download /> Bills CSV</Button>
+            <Button type="submit" variant="outline" size="xl" formAction="/api/export/items"><Download /> Items CSV</Button>
+            <Button type="submit" variant="outline" size="xl" formAction="/api/export/returns"><Download /> Returns CSV</Button>
           </div>
         </form>
+      </section>
+      <section aria-labelledby="backup-h" className="space-y-3">
+        <h2 id="backup-h" className="text-lg font-semibold">Stock and full backup</h2>
         <div className="flex flex-wrap gap-3">
-          <a href="/api/export/stock" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Stock CSV</a>
-          <a href="/api/export/backup" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Full backup (zip)</a>
+          <a href="/api/export/stock" className={buttonVariants({ variant: "outline", size: "xl" })}><Download /> Stock CSV</a>
+          <a href="/api/export/backup" className={buttonVariants({ size: "xl" })}><Download /> Full backup (zip)</a>
         </div>
         <p className="text-sm text-muted-foreground">The backup holds every table as CSV. Keep a copy somewhere safe, for example Google Drive.</p>
       </section>
-    </>
+    </div>
   );
 }

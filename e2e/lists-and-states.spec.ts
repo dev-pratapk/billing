@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, productFilter } from "./helpers";
 
 // Paging, label picker, not-found pages (ADR 0009).
 const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -42,7 +42,7 @@ test.describe("lists are paged", () => {
     await page.getByRole("button", { name: "Save product" }).click();
     await expect(page).toHaveURL(/\/products$/);
     await expect(page.getByRole("main").locator("ul.grid > li").first()).toContainText(name);
-    await page.getByLabel("Sort products").selectOption({ label: "Name A–Z" });
+    await productFilter(page, "Sort products", "Name A–Z");
     await expect(page).toHaveURL(/sort=name/);
   });
 });
