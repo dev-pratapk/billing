@@ -154,6 +154,7 @@ test.describe("P2-02..P2-05 billing", () => {
     const { Ivory: sku } = await createProduct(page, name, [{ color: "Ivory", price: "200", stock: "4" }]);
 
     await page.goto("/");
+    await page.waitForLoadState("networkidle"); // the F-key handlers exist once the page has loaded
     await page.getByLabel("Search items").click();
     await page.keyboard.press("F2");
     await expect(page.getByLabel("Scan barcode")).toBeFocused();
