@@ -782,30 +782,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             </ul>
           )}
           {cart.length === 0 ? (
-            <div className="space-y-3">
-              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                Scan an item, or search for one above.
-              </p>
-              {!local && !exchange && quick.length > 0 && (
-                <section aria-label="Quick add" className="space-y-2">
-                  <h3 className="text-sm font-semibold text-muted-foreground">Sold often. Tap to add</h3>
-                  <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                    {quick.map((q) => (
-                      <li key={q.variantId}>
-                        <button
-                          type="button"
-                          onClick={() => addVariant(q)}
-                          className="flex h-full min-h-16 w-full flex-col items-start justify-between gap-1 rounded-xl border bg-card p-2.5 text-left hover:bg-muted"
-                        >
-                          <span className="line-clamp-2 text-sm font-medium">{[q.productName, q.color, q.size].filter(Boolean).join(" · ")}</span>
-                          <span className="text-sm tabular-nums text-muted-foreground">{inr(Math.round(Number(q.sellingPrice) * 100))}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
+            <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+              Scan an item, or search for one above.
+            </p>
           ) : (
             <ul className="space-y-2">
               {cart.map((l, idx) => {
@@ -871,6 +850,26 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             </ul>
           )}
         </section>
+
+      {cart.length === 0 && !local && !exchange && quick.length > 0 && (
+        <section aria-label="Quick add" className="space-y-2">
+          <h3 className="text-sm font-semibold text-muted-foreground">Sold often. Tap to add</h3>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+            {quick.map((q) => (
+              <li key={q.variantId}>
+                <button
+                  type="button"
+                  onClick={() => addVariant(q)}
+                  className="flex h-full min-h-16 w-full flex-col items-start justify-between gap-1 rounded-xl border bg-card p-2.5 text-left hover:bg-muted"
+                >
+                  <span className="line-clamp-2 text-sm font-medium">{[q.productName, q.color, q.size].filter(Boolean).join(" · ")}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{inr(Math.round(Number(q.sellingPrice) * 100))}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       </div>
 
       {/* Side panel: customer, bill discount, payment, totals */}

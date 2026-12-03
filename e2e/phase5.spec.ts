@@ -50,14 +50,14 @@ test.describe("P5-01 dashboard", () => {
     const sku = await createProduct(page, name, "Sky", price, "10");
 
     await page.goto("/dashboard");
-    const before = Number((await cardValue(page, "Today's bills").innerText()).trim());
+    const before = Number((await cardValue(page, "Today · bills").innerText()).trim());
     await expect(page.getByRole("img", { name: "Sales per day for the last 30 days" })).toBeVisible();
 
     const invoice = await saveBill(page, sku);
     await page.goto("/dashboard");
     // Other tests save bills in parallel, so check the count went up rather than an exact value
     await expect
-      .poll(async () => Number((await cardValue(page, "Today's bills").innerText()).trim()))
+      .poll(async () => Number((await cardValue(page, "Today · bills").innerText()).trim()))
       .toBeGreaterThan(before);
     // The product shows in the top 10 for today
     await expect(page.locator("ol", { hasText: name }).first()).toBeVisible();
@@ -73,7 +73,7 @@ test.describe("P5-01 dashboard", () => {
     await expect(page.getByText("This week").first()).toBeVisible();
     await page.goto("/dashboard?range=custom&from=2000-01-01&to=2000-01-31");
     await expect(page.getByText("2000-01-01 to 2000-01-31").first()).toBeVisible();
-    await expect(cardValue(page, "Today's bills")).toBeVisible();
+    await expect(cardValue(page, "2000-01-01 to 2000-01-31 · bills")).toBeVisible();
     await expect(page.getByRole("heading", { name: /Top customers/ })).toBeVisible();
   });
 
@@ -85,7 +85,7 @@ test.describe("P5-01 dashboard", () => {
     const negSku = await createProduct(page, `Neg ${uniq()}`, "Ash", "50", "0");
     await saveBill(page, negSku);
     await page.goto("/dashboard");
-    await expect(page.getByRole("alert").filter({ hasText: "Fix stock" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "below zero" })).toBeVisible();
     // The list is capped at 50 and sorted by stock, so check the count and that rows are shown
     const heading = page.getByRole("heading", { name: /Low stock \(\d+\)/ });
     await expect(heading).toBeVisible();

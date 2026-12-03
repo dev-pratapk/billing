@@ -109,9 +109,9 @@ test.describe("returns on a bill", () => {
   test("refunds show on the dashboard, the customer, the returns CSV and the backup", async ({ page }) => {
     await login(page);
 
-    // Dashboard: today's sales card says how much was refunded
+    // Dashboard: today's bills card says how much was refunded
     await page.goto("/dashboard");
-    const todayCard = page.locator("section[aria-label='Key numbers'] > div", { hasText: "Today's sales" });
+    const todayCard = page.locator("section[aria-label='Key numbers'] > div", { hasText: "Today · bills" });
     await expect(todayCard).toContainText("refunded");
 
     // Customer: ₹200 bill, ₹100 refunded → ₹100 spent
