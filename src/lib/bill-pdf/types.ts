@@ -10,6 +10,8 @@ export type BillDocument = {
     phone1: string | null;
     phone2: string | null;
     footer: string | null;
+    /** Short line under the shop name (A4 bill). */
+    tagline?: string | null;
   };
   customer: { name: string | null; phone: string | null } | null;
   items: {

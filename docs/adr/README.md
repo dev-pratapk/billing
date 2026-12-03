@@ -29,3 +29,4 @@ supersedes the old one; don't edit history.
 | [0021](0021-ux-polish.md) | Dashboard (profit, vs before, cash, dead stock, backup reminder), product filters and list, bill chips and totals, customers not seen, quick tiles and scan sound | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.
+- [0022](0022-a4-bill-p1.md) A4 bill design P1 "Rose Royale"

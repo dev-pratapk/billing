@@ -20,7 +20,8 @@ export async function sendBillOnWhatsApp(opts: {
   if (!res.ok) return { ok: false, error: res.error };
   const doc = res.doc;
   const { renderBillPdf } = await import("./render");
-  const a4 = renderBillPdf(doc, "a4").output("blob");
+  const { withBillLink } = await import("./thermal-logo");
+  const a4 = renderBillPdf(withBillLink(doc), "a4").output("blob");
   if (!opts.pdfStored) {
     const up = await uploadBillPdf(opts.invoiceId, a4);
     if (!up.ok) return { ok: false, error: up.error };

@@ -86,6 +86,7 @@ export async function saveShopSettings(input: {
   phone2: string;
   billPrefix: string;
   billFooter: string;
+  billTagline: string;
   whatsappTemplate: string;
   lowStockDefault: string;
 }): Promise<ActionResult> {
@@ -106,6 +107,7 @@ export async function saveShopSettings(input: {
         phone2: s.phone2,
         billPrefix: s.billPrefix,
         billFooter: s.billFooter,
+        billTagline: s.billTagline,
         // The standard message is kept as empty, so a better standard message reaches the shop later
         whatsappTemplate: s.whatsappTemplate === DEFAULT_WHATSAPP_TEMPLATE ? null : s.whatsappTemplate,
         lowStockDefault: s.lowStockDefault,

@@ -131,7 +131,7 @@ export async function jobPayload(
   let message = billMessage(doc, billLink);
   // The message is only text now (ADR 0019): the link is how the customer gets the bill
   if (billLink && !message.includes(billLink)) message += `\nBill: ${billLink}`;
-  return { doc: { ...doc, logo }, phone: doc.customer?.phone ?? null, message, pdfStored: Boolean(doc.pdfKey) };
+  return { doc: { ...doc, logo, billLink: billLink || null }, phone: doc.customer?.phone ?? null, message, pdfStored: Boolean(doc.pdfKey) };
 }
 
 export type BillJobRow = { id: string; kind: AgentKind; printSize: PrintSize | null; status: string; attempts: number; lastError: string | null; createdAt: Date; doneAt: Date | null };

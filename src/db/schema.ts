@@ -103,6 +103,8 @@ export const settings = pgTable(
     /** Last used bill number. Incremented inside create_invoice so numbers have no gaps. */
     lastInvoiceSeq: integer("last_invoice_seq").notNull().default(0),
     billFooter: text("bill_footer"),
+    /** A short line under the shop name on the bill, e.g. "Womens wear · Sarees · Silks". */
+    billTagline: text("bill_tagline"),
     whatsappTemplate: text("whatsapp_template"),
     lowStockDefault: integer("low_stock_default").notNull().default(3),
     /** Days after the bill that items can still be returned. Null = no limit. */

@@ -106,6 +106,7 @@ export async function buildSnapshot(user: CurrentUser): Promise<Snapshot> {
       phone1: shop.phone1,
       phone2: shop.phone2,
       footer: shop.billFooter,
+      tagline: shop.billTagline,
       whatsappTemplate: shop.whatsappTemplate ?? DEFAULT_WHATSAPP_TEMPLATE,
       logo,
     },

@@ -16,6 +16,7 @@ type Shop = {
   phone2: string | null;
   billPrefix: string;
   billFooter: string | null;
+  billTagline: string | null;
   whatsappTemplate: string | null;
   lowStockDefault: number;
 };
@@ -30,6 +31,7 @@ export function ShopForm({ shop }: { shop: Shop }) {
     phone2: shop.phone2 ?? "",
     billPrefix: shop.billPrefix,
     billFooter: shop.billFooter ?? "",
+    billTagline: shop.billTagline ?? "",
     // Empty in the database = the standard message: show it, so the owner can read and change it
     whatsappTemplate: shop.whatsappTemplate ?? DEFAULT_WHATSAPP_TEMPLATE,
     lowStockDefault: String(shop.lowStockDefault),
@@ -59,6 +61,7 @@ export function ShopForm({ shop }: { shop: Shop }) {
         <Field label="Bill prefix" value={form.billPrefix} onChange={set("billPrefix")} hint="Used for new bills only, e.g. VGR-0013" />
         <Field label="Low-stock alert at (default)" value={form.lowStockDefault} onChange={set("lowStockDefault")} inputMode="numeric" hint="Used when a colour has no alert level of its own" />
       </div>
+      <Field label="Line under the shop name" value={form.billTagline} onChange={set("billTagline")} hint="Shown under the shop name on the A4 bill, e.g. Womens wear · Sarees · Silks · Kurtis. Leave empty for none." />
       <Field label="Bill footer" value={form.billFooter} onChange={set("billFooter")} hint="Printed under the QR code on the 80 mm bill and at the bottom of A4, e.g. Exchange within 7 days with this bill." />
       <div className="space-y-1.5">
         <Label htmlFor="whatsappTemplate" className="text-base">WhatsApp message</Label>

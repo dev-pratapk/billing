@@ -66,6 +66,7 @@ export type Snapshot = {
     phone1: string | null;
     phone2: string | null;
     footer: string | null;
+    tagline?: string | null;
     whatsappTemplate: string;
     logo: string | null;
   };

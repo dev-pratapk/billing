@@ -76,8 +76,7 @@ test.describe("Phase 3: bill PDF, public link, WhatsApp, print", () => {
     expect(pub.headers()["content-type"]).toContain("application/pdf");
     const body = (await pub.body()).toString("latin1");
     expect(body.startsWith("%PDF")).toBe(true);
-    expect(body).toContain(invoiceNo);
-    expect(body).toContain("Grand Total");
+    expect(body).toContain(`Bill ${invoiceNo}`); // PDF title (text in embedded fonts is encoded)
     expect(body).toMatch(/MediaBox \[0 0 595\.2[78]\d* 841\.8[89]\d*\]/); // A4 (jsPDF writes float noise)
   });
 

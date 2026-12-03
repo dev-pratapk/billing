@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { billFileName } from "@/lib/bill-pdf/names";
 import { downloadBlob, printBlob } from "@/lib/bill-pdf/client";
 import { renderBillPdf } from "@/lib/bill-pdf/render";
-import { forReceipt } from "@/lib/bill-pdf/thermal-logo";
+import { forReceipt, withBillLink } from "@/lib/bill-pdf/thermal-logo";
 import type { BillDocument } from "@/lib/bill-pdf/types";
 import { sendBillOnWhatsApp } from "@/lib/bill-pdf/send-whatsapp";
 import { waNumber } from "@/lib/bill-pdf/whatsapp";
@@ -59,7 +59,7 @@ export function BillActions(p: Props) {
   function download() {
     startBusy(() =>
       withDoc(async (doc) => {
-        downloadBlob(renderBillPdf(doc, "a4").output("blob"), billFileName(doc.invoiceNo, doc.customer?.name));
+        downloadBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"), billFileName(doc.invoiceNo, doc.customer?.name));
       }),
     );
   }
@@ -67,7 +67,7 @@ export function BillActions(p: Props) {
   function print(size: "a4" | "thermal80") {
     startBusy(() =>
       withDoc(async (doc) => {
-        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : doc, size).output("blob"));
+        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"));
       }),
     );
   }

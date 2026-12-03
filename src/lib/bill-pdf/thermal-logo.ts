@@ -37,6 +37,11 @@ export async function thermalLogo(dataUrl: string): Promise<string> {
   return canvas.toDataURL("image/png");
 }
 
+/** The bill's link for the QR on the A4 bill. */
+export function withBillLink<T extends { shareToken: string | null }>(doc: T): T & { billLink: string | null } {
+  return { ...doc, billLink: doc.shareToken ? `${window.location.origin}/b/${doc.shareToken}` : null };
+}
+
 /** Adds what the 80 mm receipt needs in the browser: the grey logo and the bill's link (for the QR). */
 export async function forReceipt<T extends { logo?: string | null; shareToken: string | null }>(doc: T): Promise<T & { logoThermal: string | null; billLink: string | null }> {
   let logoThermal: string | null = null;

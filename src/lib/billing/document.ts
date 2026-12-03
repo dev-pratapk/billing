@@ -60,6 +60,7 @@ export async function getBillDocument(invoiceId: string): Promise<BillDocument |
       phone1: shop.phone1,
       phone2: shop.phone2,
       footer: shop.billFooter,
+      tagline: shop.billTagline,
     },
     customer: inv.customerName || inv.customerPhone ? { name: inv.customerName, phone: inv.customerPhone } : null,
     items: items.map((it) => ({

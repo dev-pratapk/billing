@@ -2,7 +2,8 @@ import { paymentText } from "@/lib/billing/payments";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
-import { registerReceiptFonts } from "./fonts";
+import { registerBillFonts, registerReceiptFonts } from "./fonts";
+import { amountInWords } from "./words";
 import type { BillDocument } from "./types";
 
 /**
@@ -52,114 +53,272 @@ function drawLogo(pdf: jsPDF, dataUrl: string | null | undefined, x: number, y: 
   }
 }
 
-function layoutA4(doc: BillDocument): jsPDF {
-  const pdf = new jsPDF({ unit: "mm", format: "a4" });
-  const pageW = 210;
-  const left = 15;
-  const right = pageW - 15;
-  let y = 18;
-
-  // Logo to the left of the shop name (up to 40 × 20 mm)
-  const logo = drawLogo(pdf, doc.logo, left, 10, 40, 20);
-  const textLeft = logo.w ? left + logo.w + 5 : left;
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(20);
-  pdf.setTextColor(122, 31, 61);
-  pdf.text(doc.shop.name, textLeft, y);
-  pdf.setTextColor(0);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
-  y += 6;
-  if (doc.shop.address) {
-    pdf.text(doc.shop.address, textLeft, y);
-    y += 5;
-  }
-  const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).join(", ");
-  if (phones) {
-    pdf.text(`Phone: ${phones}`, textLeft, y);
-    y += 5;
-  }
-  y = Math.max(y, logo.h ? 10 + logo.h + 2 : 0);
-
-  pdf.setFontSize(11);
-  pdf.setFont("helvetica", "bold");
-  pdf.text(doc.status === "cancelled" ? `CANCELLED  ${doc.invoiceNo}` : `Bill ${doc.invoiceNo}`, right, 18, { align: "right" });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
-  pdf.text(dateFmt.format(new Date(doc.invoiceDate)), right, 24, { align: "right" });
-  pdf.text(`Payment: ${paymentText(doc.paymentMode, doc.payments, "Rs.")}`, right, 29, { align: "right" });
-
-  y = Math.max(y, 36) + 2;
-  pdf.setDrawColor(200);
-  pdf.line(left, y, right, y);
-  y += 6;
-  pdf.setFontSize(10);
-  if (doc.customer?.name || doc.customer?.phone) {
-    pdf.text(`Customer: ${doc.customer.name ?? ""}`.trim(), left, y);
-    if (doc.customer.phone) pdf.text(`Phone: ${doc.customer.phone}`, right, y, { align: "right" });
-  } else {
-    pdf.text("Customer: Walk-in", left, y);
-  }
-  y += 6;
-
-  autoTable(pdf, {
-    startY: y,
-    margin: { left, right: pageW - right },
-    head: [["#", "Item", "MRP", "Qty", "Rate", "Discount", "Amount"]],
-    body: doc.items.map((it, i) => [
-      String(i + 1),
-      it.name,
-      it.mrp && Number(it.mrp) > Number(it.rate) ? money(it.mrp) : "",
-      String(it.qty),
-      money(it.rate),
-      Number(it.discountAmount) > 0 ? money(it.discountAmount) : "",
-      money(it.lineTotal),
-    ]),
-    styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [122, 31, 61], textColor: 255 },
-    columnStyles: {
-      0: { cellWidth: 8 },
-      2: { halign: "right" },
-      3: { halign: "center", cellWidth: 12 },
-      4: { halign: "right" },
-      5: { halign: "right" },
-      6: { halign: "right" },
-    },
-  });
-
-  let ty = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
-  const labelX = right - 60;
-  const row = (label: string, value: string, bold = false) => {
-    pdf.setFont("helvetica", bold ? "bold" : "normal");
-    pdf.setFontSize(bold ? 12 : 10);
-    pdf.text(label, labelX, ty);
-    pdf.text(value, right, ty, { align: "right" });
-    ty += bold ? 8 : 6;
-  };
-  row("Subtotal", money(doc.subtotal));
-  if (Number(doc.billDiscountAmount) > 0) row("Bill discount", `- ${money(doc.billDiscountAmount)}`);
-  if (Number(doc.roundOff) !== 0) row("Round off", money(doc.roundOff));
-  row("Grand Total", money(doc.grandTotal), true);
-  if (Number(doc.saved) > 0) {
-    pdf.setTextColor(16, 110, 60);
-    row("You saved", money(doc.saved));
-    pdf.setTextColor(0);
-  }
-
-  ty = Math.max(ty + 10, 250);
-  pdf.setDrawColor(200);
-  pdf.line(left, ty - 4, right, ty - 4);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-  pdf.text(doc.shop.footer || "Thank you! Visit again", pageW / 2, ty + 2, { align: "center" });
-  return pdf;
-}
-
-/** "5899" → "₹5,899.00" (the receipt fonts have the ₹ sign). */
+/** "5899" → "₹5,899.00" (the bill fonts have the ₹ sign). */
 const rupee = (value: string | number) => money(value).replace("Rs. ", "₹");
 const plain = (value: string | number) => money(value).replace("Rs. ", "");
 const PT = 0.3528; // mm per point
+
+type RGB = [number, number, number];
+const PINK: RGB = [179, 21, 95];
+const PINK_DARK: RGB = [125, 11, 66];
+const GOLD: RGB = [201, 150, 46];
+const GOLD_LIGHT: RGB = [240, 207, 116];
+const INK: RGB = [42, 26, 36];
+const MUTED: RGB = [143, 122, 134];
+const RULE: RGB = [239, 217, 196];
+
+/** A left-to-right colour fade, drawn as thin strips (PDF has no gradient in jsPDF's basic API). */
+function fadeRect(pdf: jsPDF, x: number, y: number, w: number, h: number, from: RGB, to: RGB) {
+  const steps = 70;
+  const sw = w / steps;
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    pdf.setFillColor(...(from.map((c, k) => Math.round(c + (to[k] - c) * t)) as RGB));
+    pdf.rect(x + i * sw, y, sw + 0.15, h, "F");
+  }
+}
+
+/** The bill link as a QR drawn with squares (vector, sharp at any size). */
+function drawQr(pdf: jsPDF, link: string, x: number, y: number, size: number, color: RGB = [0, 0, 0]) {
+  const qr = QRCode.create(link, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  const cell = size / n;
+  pdf.setFillColor(...color);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) pdf.rect(x + c * cell, y + r * cell, cell + 0.02, cell + 0.02, "F");
+}
+
+/**
+ * A4 bill, design P1 "Rose Royale" (ADR 0022): pink header with the shop logo and name in gold, bill
+ * and payment cards, item table (item name in a serif, struck MRP), amount in words, grand total in
+ * a pink box, a "Thank you" in script, a QR to the bill, terms and a signature line. Long bills
+ * continue on more pages; the thank-you block sits at the bottom of the last page.
+ */
+function layoutA4(doc: BillDocument): jsPDF {
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  registerBillFonts(pdf);
+  pdf.setProperties({ title: `Bill ${doc.invoiceNo}`, subject: doc.shop.name, creator: doc.shop.name });
+  const W = 210;
+  const H = 297;
+  const L = 12;
+  const R = W - 12;
+  const font = (family: "Manrope" | "ManropeX" | "Cinzel" | "Cormorant" | "GreatVibes", style: "normal" | "bold" | "italic", size: number) => {
+    pdf.setFont(family, style);
+    pdf.setFontSize(size);
+  };
+
+  // ---- Header band ----
+  const HEAD = 52;
+  fadeRect(pdf, 0, 0, W, HEAD, PINK, PINK_DARK);
+  pdf.setFillColor(...GOLD);
+  pdf.rect(0, HEAD, W, 1.3, "F");
+  const logo = drawLogo(pdf, doc.logo, L, 6.5, 34, 40);
+  const tx = logo.w ? L + logo.w + 7 : L;
+  font("Cinzel", "bold", 21);
+  pdf.setCharSpace(1.4);
+  pdf.setTextColor(...GOLD_LIGHT);
+  const nameLines = pdf.splitTextToSize(doc.shop.name.toUpperCase(), R - tx - 52) as string[];
+  pdf.text(nameLines, tx, 20);
+  pdf.setCharSpace(0);
+  let ty = 20 + (nameLines.length - 1) * 8 + 7;
+  if (doc.shop.tagline) {
+    font("Cormorant", "italic", 12);
+    pdf.setTextColor(255, 227, 239);
+    pdf.text(doc.shop.tagline, tx, ty);
+    ty += 6.5;
+  }
+  font("Manrope", "normal", 7.6);
+  pdf.setTextColor(251, 225, 236);
+  if (doc.shop.address) {
+    const lines = pdf.splitTextToSize(doc.shop.address, R - tx - 52) as string[];
+    pdf.text(lines, tx, ty);
+    ty += lines.length * 3.7;
+  }
+  const spaced = (p: string | null) => (p && /^\d{10}$/.test(p) ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
+  const phones = [doc.shop.phone1, doc.shop.phone2].filter(Boolean).map(spaced).join(" · ");
+  if (phones) pdf.text(phones, tx, ty);
+  // Bill number and date, right
+  font("Cinzel", "bold", 7.6);
+  pdf.setCharSpace(2);
+  pdf.setTextColor(...GOLD_LIGHT);
+  pdf.text(doc.status === "cancelled" ? "CANCELLED" : "INVOICE", R, 19, { align: "right" });
+  pdf.setCharSpace(0);
+  font("Cormorant", "normal", 18);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text(doc.invoiceNo, R, 27.5, { align: "right" });
+  font("Manrope", "normal", 7.8);
+  pdf.setTextColor(251, 225, 236);
+  pdf.text(dateFmt.format(new Date(doc.invoiceDate)).replace(",", ","), R, 33.5, { align: "right" });
+
+  // ---- Billed to / Payment cards ----
+  let y = HEAD + 11;
+  const card = (x: number, w: number, label: string, lines: { text: string; style: "bold" | "normal"; size: number; color?: RGB }[]) => {
+    pdf.setFillColor(255, 255, 255);
+    pdf.setDrawColor(...RULE);
+    pdf.setLineWidth(0.25);
+    pdf.rect(x, y, w, 21, "FD");
+    pdf.setFillColor(...PINK);
+    pdf.rect(x, y, 1.1, 21, "F");
+    font("Manrope", "bold", 6.2);
+    pdf.setCharSpace(0.5);
+    pdf.setTextColor(...GOLD);
+    pdf.text(label, x + 5, y + 5.6);
+    pdf.setCharSpace(0);
+    let cy = y + 11.4;
+    for (const l of lines) {
+      font(l.style === "bold" ? "Manrope" : "Manrope", l.style, l.size);
+      pdf.setTextColor(...(l.color ?? INK));
+      pdf.text(l.text, x + 5, cy, { maxWidth: w - 8 });
+      cy += l.size * 0.5 + 1.2;
+    }
+  };
+  const cardW = (R - L - 4) / 2;
+  const who = doc.customer?.name || doc.customer?.phone;
+  card(L, cardW, "BILLED TO", [
+    { text: who ? (doc.customer?.name ?? doc.customer?.phone ?? "") : "Walk-in", style: "bold", size: 11 },
+    ...(doc.customer?.name && doc.customer?.phone ? [{ text: spaced(doc.customer.phone) ?? "", style: "normal" as const, size: 8.6 }] : []),
+  ]);
+  card(L + cardW + 4, cardW, "PAYMENT", [
+    { text: paymentText(doc.paymentMode, doc.payments, "₹"), style: "bold", size: 9 },
+    ...(doc.staff ? [{ text: `Served by ${doc.staff}`, style: "normal" as const, size: 7.6, color: MUTED }] : []),
+  ]);
+  y += 21 + 9;
+
+  // ---- Items ----
+  const rows = doc.items.map((it) => {
+    const [main, ...rest] = it.name.split(" · ");
+    font("Cormorant", "normal", 12);
+    const lines = pdf.splitTextToSize(main, 78) as string[];
+    return { it, lines, variant: rest.join(" · ") };
+  });
+  autoTable(pdf, {
+    startY: y,
+    margin: { left: L, right: W - R },
+    theme: "plain",
+    head: [["NO", "DESCRIPTION", "QTY", "MRP", "PRICE", "AMOUNT"]],
+    body: rows.map((r, i) => [String(i + 1), "", String(r.it.qty), r.it.mrp && Number(r.it.mrp) > Number(r.it.rate) ? plain(r.it.mrp) : "—", plain(r.it.rate), plain(r.it.lineTotal)]),
+    styles: { font: "Manrope", fontStyle: "normal", fontSize: 8.4, cellPadding: { top: 3.4, bottom: 3.4, left: 2.4, right: 2.4 }, textColor: INK, valign: "top" },
+    headStyles: { font: "Cinzel", fontStyle: "bold", fontSize: 6.8, fillColor: PINK, textColor: GOLD_LIGHT, cellPadding: { top: 3.2, bottom: 3.2, left: 2.4, right: 2.4 }, valign: "middle" },
+    columnStyles: {
+      0: { cellWidth: 11 },
+      2: { cellWidth: 13, halign: "center" },
+      3: { cellWidth: 25, halign: "right", textColor: MUTED },
+      4: { cellWidth: 25, halign: "right" },
+      5: { cellWidth: 28, halign: "right", fontStyle: "bold" },
+    },
+    didParseCell: (d) => {
+      if (d.section === "head" && [2, 3, 4, 5].includes(d.column.index)) d.cell.styles.halign = d.column.index === 2 ? "center" : "right";
+      if (d.section === "body" && d.column.index === 1) {
+        const r = rows[d.row.index];
+        d.cell.styles.minCellHeight = 3.4 * 2 + r.lines.length * 5.2 + (r.variant ? 3.6 : 0);
+      }
+    },
+    didDrawCell: (d) => {
+      if (d.section !== "body") return;
+      const { x, y: cy, width, height } = d.cell;
+      if (d.column.index === 1) {
+        const r = rows[d.row.index];
+        font("Cormorant", "normal", 12);
+        pdf.setTextColor(...INK);
+        pdf.text(r.lines, x + 2.4, cy + 3.4 + 3.9);
+        if (r.variant) {
+          font("Manrope", "normal", 6.8);
+          pdf.setTextColor(...MUTED);
+          pdf.text(r.variant, x + 2.4, cy + 3.4 + 3.9 + (r.lines.length - 1) * 5.2 + 4);
+        }
+      }
+      if (d.column.index === 3 && d.cell.text[0] && d.cell.text[0] !== "—") {
+        const w = pdf.getTextWidth(d.cell.text[0]);
+        pdf.setDrawColor(...MUTED);
+        pdf.setLineWidth(0.2);
+        pdf.line(x + width - 2.4 - w, cy + 3.4 + 1.5, x + width - 2.4, cy + 3.4 + 1.5);
+      }
+      if (d.column.index === 5) {
+        pdf.setDrawColor(243, 227, 233);
+        pdf.setLineWidth(0.25);
+        pdf.line(L, cy + height, R, cy + height);
+      }
+    },
+  });
+  y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+
+  // ---- Totals ----
+  const FOOT = 246; // the thank-you block starts here, on the last page
+  if (y > FOOT - 46) {
+    pdf.addPage();
+    y = 20;
+  }
+  const colX = R - 74;
+  font("Manrope", "bold", 6.2);
+  pdf.setCharSpace(0.5);
+  pdf.setTextColor(...GOLD);
+  pdf.text("AMOUNT IN WORDS", L, y);
+  pdf.setCharSpace(0);
+  font("Cormorant", "italic", 12);
+  pdf.setTextColor(...INK);
+  const words = pdf.splitTextToSize(amountInWords(doc.grandTotal), colX - L - 8) as string[];
+  pdf.text(words, L, y + 6);
+  if (Number(doc.saved) > 0) {
+    const label = `You saved ${rupee(doc.saved)}`;
+    font("ManropeX", "normal", 8.8);
+    const w = pdf.getTextWidth(label) + 11;
+    const ry = y + 6 + words.length * 5.4 + 3;
+    pdf.setFillColor(...GOLD_LIGHT);
+    pdf.lines([[w - 3, 0], [3, 4.4], [-3, 4.4], [-(w - 3), 0]], L, ry, [1, 1], "F", true);
+    pdf.setTextColor(90, 10, 48);
+    pdf.text(label, L + 4, ry + 5.7);
+  }
+  let ry2 = y - 1;
+  const line = (label: string, value: string) => {
+    font("Manrope", "normal", 8.6);
+    pdf.setTextColor(...INK);
+    pdf.text(label, colX, ry2 + 4);
+    pdf.text(value, R, ry2 + 4, { align: "right" });
+    ry2 += 6.2;
+  };
+  const pieces = doc.items.reduce((n, it) => n + it.qty, 0);
+  line(`Sub total · ${pieces} pc${pieces === 1 ? "" : "s"}`, rupee(doc.subtotal));
+  if (Number(doc.billDiscountAmount) > 0) line("Discount", `− ${rupee(doc.billDiscountAmount)}`);
+  if (Number(doc.roundOff) !== 0) line("Round off", `${Number(doc.roundOff) > 0 ? "+ " : "− "}${rupee(Math.abs(Number(doc.roundOff)))}`);
+  ry2 += 1.6;
+  fadeRect(pdf, colX, ry2, R - colX, 17, PINK, PINK_DARK);
+  pdf.setFillColor(...GOLD);
+  pdf.rect(colX, ry2 + 17, R - colX, 0.9, "F");
+  font("Cinzel", "bold", 7);
+  pdf.setCharSpace(1.1);
+  pdf.setTextColor(...GOLD_LIGHT);
+  pdf.text("GRAND TOTAL", colX + 5, ry2 + 10.2);
+  pdf.setCharSpace(0);
+  font("Cormorant", "normal", 20);
+  pdf.text(rupee(doc.grandTotal), R - 5, ry2 + 11, { align: "right" });
+
+  // ---- Thank you, QR, terms, signature (bottom of the last page) ----
+  font("GreatVibes", "normal", 27);
+  pdf.setTextColor(...PINK);
+  pdf.text("Thank you for shopping with us", W / 2, FOOT + 12, { align: "center" });
+  pdf.setDrawColor(...RULE);
+  pdf.setLineWidth(0.3);
+  pdf.line(L, FOOT + 19, R, FOOT + 19);
+  if (doc.billLink) {
+    drawQr(pdf, doc.billLink, L, FOOT + 23, 17, [109, 11, 60]);
+    font("Manrope", "normal", 6.8);
+    pdf.setTextColor(...MUTED);
+    pdf.text(["Scan to get", "this bill again"], L + 20, FOOT + 29.5);
+  }
+  const terms = doc.shop.footer?.trim();
+  if (terms) {
+    font("Manrope", "normal", 6.8);
+    pdf.setTextColor(...MUTED);
+    pdf.text(pdf.splitTextToSize(terms, 70) as string[], W / 2, FOOT + 28, { align: "center" });
+  }
+  font("Manrope", "normal", 7);
+  pdf.setTextColor(...MUTED);
+  pdf.text(`For ${doc.shop.name}`, R, FOOT + 25, { align: "right" });
+  pdf.setDrawColor(...MUTED);
+  pdf.setLineWidth(0.25);
+  pdf.line(R - 52, FOOT + 38, R, FOOT + 38);
+  pdf.text("Authorised Signatory", R - 26, FOOT + 42, { align: "center" });
+  return pdf;
+}
 
 /**
  * 80 mm receipt, design 12B (ADR 0020): logo left with the shop name in bold, address, bill and customer line, items table,
@@ -339,11 +498,7 @@ function layoutThermal(doc: BillDocument): jsPDF {
     y += 2.2;
     if (doc.billLink) {
       const size = 14;
-      const qr = QRCode.create(doc.billLink, { errorCorrectionLevel: "M" });
-      const n = qr.modules.size;
-      const cell = size / n;
-      pdf.setFillColor(0, 0, 0);
-      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) pdf.rect(L + c * cell, y + r * cell, cell + 0.02, cell + 0.02, "F");
+      drawQr(pdf, doc.billLink, L, y, size);
       const tx = L + size + 3;
       let ty = y + size / 2 - (terms ? 1.6 : 0) + 0.8;
       font("Manrope", "bold", 6.6);

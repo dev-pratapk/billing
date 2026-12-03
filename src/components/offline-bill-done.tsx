@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { downloadBlob, printBlob } from "@/lib/bill-pdf/client";
 import { billFileName } from "@/lib/bill-pdf/names";
 import { renderBillPdf } from "@/lib/bill-pdf/render";
-import { forReceipt } from "@/lib/bill-pdf/thermal-logo";
+import { forReceipt, withBillLink } from "@/lib/bill-pdf/thermal-logo";
 import type { BillDocument } from "@/lib/bill-pdf/types";
 import { formatPaise, paiseToDbString } from "@/lib/billing/money";
 import { getSnapshot } from "@/lib/offline/store";
@@ -22,7 +22,7 @@ export function offlineBillDocument(bill: OfflineBill, shop: Snapshot["shop"]): 
     invoiceNo: bill.invoiceNo,
     invoiceDate: bill.createdAt,
     status: "paid",
-    shop: { name: shop.name, address: shop.address, phone1: shop.phone1, phone2: shop.phone2, footer: shop.footer },
+    shop: { name: shop.name, address: shop.address, phone1: shop.phone1, phone2: shop.phone2, footer: shop.footer, tagline: shop.tagline },
     customer: bill.customer ? { name: bill.customer.name, phone: bill.customer.phone } : null,
     items: bill.items.map((l) => ({
       name: l.itemName,
@@ -74,7 +74,7 @@ function PrintNow({ bill, size, onPrinted }: { bill: OfflineBill; size: "a4" | "
         if (!live || printedBills.has(bill.clientId)) return true; // never twice for one bill
         printedBills.add(bill.clientId);
         const doc = { ...offlineBillDocument(bill, snap.shop), staff: snap.user.name.trim().split(/\s+/)[0] };
-        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : doc, size).output("blob"));
+        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"));
         return true;
       })
       .catch(() => false)
@@ -115,10 +115,10 @@ function DoneScreen(props: { bill: OfflineBill; onNewBill: () => void } | { prel
         back. Send it on WhatsApp after that, from Bills.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && downloadBlob(renderBillPdf(doc, "a4").output("blob"), billFileName(doc.invoiceNo, doc.customer?.name))}>
+        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && downloadBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"), billFileName(doc.invoiceNo, doc.customer?.name))}>
           Download PDF
         </Button>
-        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && printBlob(renderBillPdf(doc, "a4").output("blob"))}>
+        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && printBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"))}>
           Print A4
         </Button>
         <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && void forReceipt(doc).then((d) => printBlob(renderBillPdf(d, "thermal80").output("blob")))}>

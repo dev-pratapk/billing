@@ -5,6 +5,14 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · A4 bill design P1 "Rose Royale" (ADR 0022)
+
+- Owner confirmed P1. A4 bill (print, download, WhatsApp link PDF) rewritten in `src/lib/bill-pdf/render.ts`:
+  pink header with colour logo, gold shop name, tagline, cards, item table, amount in words, grand-total box,
+  script "Thank you", QR to the bill link, terms, signature. Long bills continue on more pages.
+- New setting "Line under the shop name" (migration 0022, applied to local dev only; Neon production still needs 0013-0022).
+- Tests: A4 unit tests, words tests, bill-share e2e now checks the PDF title.
+
 ## 2026-12-03 · UX polish from the owner-view review (ADR 0021)
 
 - Looked at the screens on desktop and phone and fixed what got in the way. Owner said no to Tamil UI,

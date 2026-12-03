@@ -44,6 +44,7 @@ export const shopSettingsInput = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9]{1,6}$/, "Bill prefix: 1 to 6 letters or digits, e.g. VGR"),
   billFooter: optionalText(120, "Bill footer"),
+  billTagline: optionalText(60, "Line under the shop name"),
   whatsappTemplate: z
     .string()
     .trim()
