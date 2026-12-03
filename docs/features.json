@@ -724,8 +724,8 @@
         "Counter printer prints silently on the laptop printer, also bills made on a phone",
         "Starts by itself (systemd on the server, scheduled task on Windows); README explains setup"
       ],
-      "passes": false,
-      "notes": "Changed by ADR 0019: only the WhatsApp sender remains (text with the bill link); the counter printer agent was removed, so step 2 and the Windows part of step 3 no longer apply. Sender runs in test mode in e2e/auto-send.spec.ts. Still to check by hand: link the shop WhatsApp by QR on the VPS."
+      "passes": true,
+      "notes": "Checked for real on 3 Dec 2026: linked a WhatsApp number with the 8-letter code, saved bills VGR-4624/4625, the customer received the message with the bill link. ADR 0019: printer agent removed (step 2 and the Windows part of step 3 no longer apply). e2e/auto-send.spec.ts runs the sender in test mode."
     }
   ]
 }

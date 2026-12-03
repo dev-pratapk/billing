@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { callSql, getDb, schema } from "@/db";
 import type { BillDocument } from "@/lib/bill-pdf/types";
-import { fillTemplate, waNumber } from "@/lib/bill-pdf/whatsapp";
+import { billMessage, waNumber } from "@/lib/bill-pdf/whatsapp";
 import { getBillDocument } from "@/lib/billing/document";
 import { getLogoDataUrl } from "@/lib/shop/logo";
 
@@ -128,12 +128,7 @@ export async function jobPayload(
   const [doc, logo] = await Promise.all([getBillDocument(job.invoiceId), getLogoDataUrl()]);
   if (!doc) return null;
   const billLink = doc.shareToken ? `${origin}/b/${doc.shareToken}` : "";
-  let message = fillTemplate(doc.whatsappTemplate, {
-    name: doc.customer?.name ?? null,
-    invoiceNo: doc.invoiceNo,
-    grandTotal: doc.grandTotal,
-    billLink,
-  });
+  let message = billMessage(doc, billLink);
   // The message is only text now (ADR 0019): the link is how the customer gets the bill
   if (billLink && !message.includes(billLink)) message += `\nBill: ${billLink}`;
   return { doc: { ...doc, logo }, phone: doc.customer?.phone ?? null, message, pdfStored: Boolean(doc.pdfKey) };

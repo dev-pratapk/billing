@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillTemplate, waLink, waNumber } from "./whatsapp";
+import { billMessage, fillTemplate, waLink, waNumber } from "./whatsapp";
 import { billFileName, billPdfKey, safeNamePart } from "./names";
 
 describe("message template", () => {
@@ -15,6 +15,38 @@ describe("message template", () => {
   it("uses 'there' when there is no name and keeps paise when present", () => {
     const msg = fillTemplate("Hi {name} {grand_total}", { name: null, invoiceNo: "", grandTotal: "2160.50", billLink: "" });
     expect(msg).toBe("Hi there 2,160.5");
+  });
+});
+
+describe("bill message with shop, date, items and saving", () => {
+  const doc = {
+    invoiceNo: "VGR-0042",
+    invoiceDate: "2026-12-03T03:03:00.000Z", // 8:33 am in Kolkata
+    shop: { name: "VGR Boutique" },
+    customer: { name: "Maa", phone: "8056948463" },
+    items: [
+      { name: "Silk Saree Maroon", qty: 1, lineTotal: "4500.00" },
+      { name: "Cotton Kurti", qty: 2, lineTotal: "1300.50" },
+    ],
+    grandTotal: "5800.50",
+    saved: "700.00",
+    whatsappTemplate: "{shop}|{date}|{items}|{saved}|{grand_total}|{bill_link}",
+  };
+  it("fills every placeholder", () => {
+    expect(billMessage(doc, "https://x.test/b/abc").split("|")).toEqual([
+      "VGR Boutique",
+      "3 Dec 2026, 8:33 am",
+      "• Silk Saree Maroon × 1 — ₹4,500\n• Cotton Kurti × 2 — ₹1,300.5",
+      "🎉 You saved ₹700!",
+      "5,800.5",
+      "https://x.test/b/abc",
+    ]);
+  });
+  it("drops a line whose placeholder is empty (no saving) and shortens long item lists", () => {
+    const many = { ...doc, saved: "0.00", whatsappTemplate: "Total\n{saved}\n{items}\nEnd", items: Array.from({ length: 10 }, (_, i) => ({ name: `Item ${i + 1}`, qty: 1, lineTotal: "10.00" })) };
+    const msg = billMessage(many, "");
+    expect(msg.startsWith("Total\n• Item 1")).toBe(true);
+    expect(msg).toContain("• Item 8 × 1 — ₹10\n• and 2 more items\nEnd");
   });
 });
 

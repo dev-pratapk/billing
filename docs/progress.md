@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · Real WhatsApp test, nicer message
+
+- Linked the shop's WhatsApp to the sender with an 8-letter code (WA_PAIR_PHONE); WhatsApp refused
+  the code while the device was named "VGR Billing", so the sender now shows as "Chrome (Windows)".
+  Test bills reached the customer. P8-16 passes.
+- Message: new placeholders {shop}, {date}, {items}, {saved}; a line whose placeholder is empty is
+  left out. New standard message with WhatsApp bold and emojis; Settings shows all placeholders and
+  "Use the standard message". Migration 0020 moves shops still on the first message to the new one.
+- Sender log no longer shows the Signal library's "Bad MAC / Failed to decrypt" noise.
+- The bill link only opens where the app is reachable: in this test it was localhost. Opening a
+  public tunnel from the cloud session was refused by the session's safety rules.
+- Pending for production: `pnpm db:migrate` (0013–0020), deploy.
+
 ## 2026-12-01 · Print in the browser, WhatsApp link only (ADR 0019)
 
 - Owner: "just send the link, no PDF" and "why an agent to print?". Printer agent removed.

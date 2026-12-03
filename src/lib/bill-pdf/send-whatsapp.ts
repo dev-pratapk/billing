@@ -1,7 +1,7 @@
 import { markWhatsAppSent, prepareBill } from "@/app/(app)/_actions/billing";
 import { uploadBillPdf } from "./client";
 import { billFileName } from "./names";
-import { fillTemplate, waLink } from "./whatsapp";
+import { billMessage, waLink } from "./whatsapp";
 
 export type SendResult = { ok: true; pdfStored: true } | { ok: false; error: string } | { ok: "cancelled" };
 
@@ -26,12 +26,7 @@ export async function sendBillOnWhatsApp(opts: {
     if (!up.ok) return { ok: false, error: up.error };
   }
   if (!doc.shareToken) return { ok: false, error: "This bill has no link yet." };
-  const message = fillTemplate(doc.whatsappTemplate, {
-    name: doc.customer?.name ?? null,
-    invoiceNo: doc.invoiceNo,
-    grandTotal: doc.grandTotal,
-    billLink: `${window.location.origin}/b/${doc.shareToken}`,
-  });
+  const message = billMessage(doc, `${window.location.origin}/b/${doc.shareToken}`);
   const file = new File([a4], billFileName(doc.invoiceNo, doc.customer?.name), { type: "application/pdf" });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   try {

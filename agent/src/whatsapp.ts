@@ -42,7 +42,8 @@ export class WhatsApp {
     const sock = makeWASocket({
       ...(version ? { version } : {}),
       auth: state,
-      logger: pino({ level: "warn" }),
+      // Baileys logs every incoming message it can't decrypt; we only send, so keep the log quiet
+      logger: pino({ level: "fatal" }),
       // Linking with a code only works for a browser name WhatsApp knows (shows as "Chrome (Windows)")
       browser: Browsers.windows("Chrome"),
       markOnlineOnConnect: false,

@@ -4,8 +4,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { normalisePhone } from "@/lib/phone";
 
-export const DEFAULT_WHATSAPP_TEMPLATE =
-  "Hi {name}, thank you for shopping at VGR Boutique!\nBill No: {invoice_no} | Amount: ₹{grand_total}\nView your bill: {bill_link}";
+export { DEFAULT_WHATSAPP_TEMPLATE, OLD_DEFAULT_WHATSAPP_TEMPLATE } from "@/lib/bill-pdf/whatsapp";
 
 /** The single settings row (id = 1, created by the Phase 0 migration). */
 export async function getShopSettings() {

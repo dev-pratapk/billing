@@ -141,6 +141,13 @@
       "when": 1796138051438,
       "tag": "0019_bill_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796267158988,
+      "tag": "0020_standard_whatsapp_message",
+      "breakpoints": true
     }
   ]
 }

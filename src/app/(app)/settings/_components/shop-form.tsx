@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveShopSettings } from "../actions";
+import { DEFAULT_WHATSAPP_TEMPLATE } from "@/lib/bill-pdf/whatsapp";
 
 type Shop = {
   shopName: string | null;
@@ -62,14 +63,19 @@ export function ShopForm({ shop }: { shop: Shop }) {
         <Label htmlFor="whatsappTemplate" className="text-base">WhatsApp message</Label>
         <Textarea
           id="whatsappTemplate"
-          rows={4}
+          rows={12}
           className="text-base"
-          value={form.whatsappTemplate}
+          value={form.whatsappTemplate || DEFAULT_WHATSAPP_TEMPLATE}
           onChange={(e) => set("whatsappTemplate")(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">
-          Words in braces are filled in automatically: {"{name}"}, {"{invoice_no}"}, {"{grand_total}"}, {"{bill_link}"}. Keep {"{bill_link}"}.
+          Filled in for each bill: {"{shop}"} shop name, {"{name}"} customer, {"{invoice_no}"} bill number, {"{date}"} date and time,
+          {" {items}"} the items, {"{grand_total}"} total, {"{saved}"} &quot;You saved ₹…&quot; (left out when nothing was saved),
+          {" {bill_link}"} link to the bill (keep it). *Stars* make text bold on WhatsApp.
         </p>
+        <Button type="button" variant="outline" className="h-10" onClick={() => set("whatsappTemplate")(DEFAULT_WHATSAPP_TEMPLATE)}>
+          Use the standard message
+        </Button>
       </div>
 
       {error && (

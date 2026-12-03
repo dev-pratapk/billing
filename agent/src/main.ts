@@ -26,6 +26,16 @@ if (!URL_ || !KEY) {
 }
 
 const api = new Api(URL_, KEY);
+
+// The Signal library prints "Bad MAC" / "Failed to decrypt" for incoming messages we never read: hide that noise
+for (const k of ["error", "log", "warn"] as const) {
+  const orig = console[k].bind(console);
+  console[k] = (...args: unknown[]) => {
+    const first = String(args[0] ?? "");
+    if (/^(Session error|Failed to decrypt|Closing (open )?session|Decrypted message with closed session)/.test(first)) return;
+    orig(...args);
+  };
+}
 const log = (m: string) => console.log(`${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}  ${m}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
