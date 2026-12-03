@@ -5,6 +5,16 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · Desktop app D1: Windows shell (ADR 0024)
+
+- New `desktop/` package (Electron 38, own lock file): window on the live app, one copy, login kept,
+  setup page for the shop address, outside links open in the browser, no-connection page that retries,
+  starts with Windows, auto-update via `VGR_UPDATE_URL`. Hand-started workflow `.github/workflows/desktop.yml`
+  builds the NSIS installer on Windows (NSIS needs Wine on Linux; the zip build works here).
+- Verified: `desktop` typecheck; `xvfb-run -a npm test` (5 pass: real Electron against a local server);
+  logged in to the real app inside the window, closed, reopened: still logged in on New Bill.
+- Next: D2 silent print (printer per size), D3 WhatsApp sender inside the app, D4 backup file.
+
 ## 2026-12-03 · App structure clean-up (ADR 0023)
 
 - Reviewed every screen on desktop and phone. Grouped sidebar with account menu; phone bottom bar with

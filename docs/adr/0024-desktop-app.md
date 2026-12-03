@@ -1,0 +1,51 @@
+# 0024 Desktop app for the Windows counter laptop
+
+Status: Accepted (D1 built; D2–D4 planned)
+
+## Context
+The counter laptop runs Windows and uses the app in Chrome. Pain points: printing shows the print dialog
+every time (or needs Chrome started with `--kiosk-printing`), the login and the tab get closed by mistake,
+nothing starts by itself when the laptop is switched on, and the WhatsApp sender (ADR 0018, 0019) needs a
+separate always-on computer or VPS. The owner wants one icon that "just opens the shop".
+
+## Decision
+An **Electron thin shell** in `desktop/` (own package, own lock file, like `agent/`):
+- The window loads the **live web app** (no copy of the app inside). Every app change reaches the laptop
+  with no reinstall; the desktop part only changes for laptop things (printers, WhatsApp, start-up).
+- **D1 (done):** one window, one copy (opening the shortcut again focuses it); login kept in the app's own
+  profile; shop address from the installer (`VGR_URL` at build time) or asked once on a setup page;
+  links that leave the app (wa.me, maps) open in the normal browser; a "Cannot reach the shop app" page
+  that retries every 10 s; starts with Windows after the first run (menu: App → Start with Windows);
+  auto-update through `electron-updater` from a public folder (`VGR_UPDATE_URL`, e.g. an R2 bucket),
+  checked at start and every 6 hours, installed on the next start. Page permissions (camera for barcodes,
+  clipboard) only for the shop address. The page sees only `window.vgrDesktop` (preload, context
+  isolation, sandbox).
+- **D2:** silent print. `vgrDesktop.print(pdf, "thermal80" | "a4")` prints to the printer chosen once per
+  size (desktop settings page); `printBlob` uses it when present, else the browser dialog as now.
+- **D3:** WhatsApp sender inside the app, reusing `agent/src` (Baileys, the job claim loop, the pacing).
+  Link by QR or 8-letter code in the app. The claim SQL (ADR 0018) already stops double sends, so a VPS
+  sender can run as well later. Runs only while the laptop is on; bills saved while it is off go out
+  when it is next opened.
+- **D4:** daily backup file to Documents, offline indicator in the title bar. Cash drawer later, once
+  the printer's drawer port is confirmed.
+- Installer: NSIS one-click, per user (no admin needed), desktop and Start-menu shortcuts. Built on
+  Windows by the hand-started GitHub Actions workflow `.github/workflows/desktop.yml`; on Linux only the
+  zip / unpacked build works (NSIS needs Wine).
+
+## Rejected
+- **Tauri:** smaller installer, but uses the system WebView2 and Rust; the WhatsApp sender is Node
+  (Baileys) and would need a sidecar process anyway. Electron runs it in the main process.
+- **Bundling the Next.js app inside:** the app needs the server (Neon, R2, bill numbers), so a local copy
+  gains nothing and every change would need a new installer.
+- **Chrome `--kiosk-printing` shortcut:** prints to the default printer only, so 80 mm and A4 cannot both
+  be silent; easy to lose when Chrome updates its shortcut.
+- **GitHub Releases for updates:** the code repository is private; the updater would need a token on
+  every laptop.
+
+## Consequences
+- Installer about 100 MB (Chromium inside). Unsigned for now: Windows SmartScreen shows "More info → Run
+  anyway" on first install; a code-signing certificate removes that later.
+- Tests: `cd desktop && npm install && xvfb-run -a npm test` starts the real app against a local server
+  (address, outside links, setup page, no-connection page). Not part of `scripts/verify.sh` (separate
+  install, needs a display).
+- The phone keeps using the PWA; nothing changes there.

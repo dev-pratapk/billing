@@ -1,0 +1,177 @@
+/**
+ * VGR Boutique desktop app (ADR 0024): a window on the shop's live web app for the Windows counter
+ * laptop. It keeps the login, starts with Windows, updates itself, and opens WhatsApp / outside links in
+ * the normal browser. Printing without the dialog (D2) and the WhatsApp sender (D3) come next.
+ *
+ * Shop address: VGR_URL when the program starts (tests, trying a different server), else the one saved on
+ * this laptop, else the one built into the installer, else the setup page asks for it.
+ */
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, session } from "electron";
+import { join } from "node:path";
+import { Store } from "./store";
+import { canOpenOutside, isShopLink, normaliseShopUrl } from "./urls";
+
+declare const __DEFAULT_URL__: string;
+
+// Tests and a second copy for trying things use their own folder so they never touch the shop's login
+if (process.env.VGR_USER_DATA) app.setPath("userData", process.env.VGR_USER_DATA);
+
+const store = new Store(join(app.getPath("userData"), "settings.json"));
+const staticPage = (name: string) => join(__dirname, "..", "static", name);
+let win: BrowserWindow | null = null;
+
+function shopUrl(): string | null {
+  return normaliseShopUrl(process.env.VGR_URL ?? "") ?? store.get().shopUrl ?? normaliseShopUrl(__DEFAULT_URL__);
+}
+
+function openShop() {
+  const url = shopUrl();
+  if (!win) return;
+  if (!url) void win.loadFile(staticPage("setup.html"));
+  else void win.loadURL(url);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    title: "VGR Boutique",
+    backgroundColor: "#ffffff",
+    autoHideMenuBar: true,
+    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, spellcheck: false },
+  });
+  win.once("ready-to-show", () => {
+    if (process.env.VGR_NO_MAXIMIZE !== "1") win?.maximize();
+    win?.show();
+  });
+
+  const wc = win.webContents;
+  // Links inside the shop app stay in this window; anything else (wa.me, Google Maps) opens outside
+  wc.on("will-navigate", (e, link) => {
+    const shop = shopUrl();
+    if (shop && isShopLink(link, shop)) return;
+    if (link.startsWith("file:")) return; // setup / offline pages
+    e.preventDefault();
+    if (canOpenOutside(link)) void shell.openExternal(link);
+  });
+  wc.setWindowOpenHandler(({ url }) => {
+    const shop = shopUrl();
+    if (shop && isShopLink(url, shop)) {
+      return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } } };
+    }
+    if (url === "about:blank" || url.startsWith("blob:")) return { action: "allow" };
+    if (canOpenOutside(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  // No internet or the server is down: show a plain page that keeps trying
+  wc.on("did-fail-load", (_e, code, desc, failedUrl, isMainFrame) => {
+    if (!isMainFrame || code === -3 /* aborted by a new navigation */) return;
+    const shop = shopUrl();
+    if (!shop || !isShopLink(failedUrl, shop)) return;
+    void win?.loadFile(staticPage("offline.html"), { query: { reason: desc } });
+  });
+  wc.on("render-process-gone", () => openShop());
+
+  openShop();
+}
+
+function buildMenu() {
+  const startsWithWindows = () => app.getLoginItemSettings().openAtLogin;
+  const template: Electron.MenuItemConstructorOptions[] = [
+    {
+      label: "App",
+      submenu: [
+        { label: "Home", accelerator: "Alt+Home", click: () => openShop() },
+        { role: "reload" },
+        { label: "Back", accelerator: "Alt+Left", click: () => win?.webContents.navigationHistory.goBack() },
+        { type: "separator" },
+        {
+          label: "Start with Windows",
+          type: "checkbox",
+          checked: startsWithWindows(),
+          enabled: process.platform === "win32",
+          click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+        },
+        {
+          label: "Change shop address…",
+          click: async () => {
+            const r = await dialog.showMessageBox(win!, {
+              type: "question",
+              buttons: ["Change", "Cancel"],
+              defaultId: 1,
+              message: "Change the shop address?",
+              detail: `Now: ${shopUrl() ?? "not set"}. Only do this if the owner asked you to.`,
+            });
+            if (r.response !== 0) return;
+            store.set({ shopUrl: null });
+            void win?.loadFile(staticPage("setup.html"));
+          },
+        },
+        { label: "Check for updates", enabled: app.isPackaged, click: () => void checkUpdates(true) },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
+    { label: "View", submenu: [{ role: "zoomIn" }, { role: "zoomOut" }, { role: "resetZoom" }, { type: "separator" }, { role: "togglefullscreen" }, { role: "toggleDevTools" }] },
+    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function checkUpdates(byHand = false) {
+  if (!app.isPackaged) return;
+  try {
+    const { autoUpdater } = await import("electron-updater");
+    autoUpdater.autoInstallOnAppQuit = true;
+    // Downloads in the background; the new version starts the next time the app is opened
+    const r = await autoUpdater.checkForUpdatesAndNotify({ title: "VGR Boutique update ready", body: "It will be used the next time you open the app." });
+    if (byHand && !r?.isUpdateAvailable) void dialog.showMessageBox(win!, { message: "You have the latest version.", detail: `Version ${app.getVersion()}` });
+  } catch (err) {
+    if (byHand) void dialog.showMessageBox(win!, { type: "warning", message: "Could not check for updates.", detail: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+ipcMain.handle("vgr:version", () => app.getVersion());
+ipcMain.handle("vgr:save-shop-url", (e, raw: unknown) => {
+  if (!e.senderFrame?.url.startsWith("file:")) return "Not allowed here.";
+  const url = normaliseShopUrl(String(raw ?? ""));
+  if (!url) return "That does not look like a shop address. Example: billing.vgrboutique.in";
+  store.set({ shopUrl: url });
+  openShop();
+  return null;
+});
+ipcMain.handle("vgr:retry", (e) => {
+  if (!e.senderFrame?.url.startsWith("file:")) return;
+  openShop();
+});
+
+// One copy only: opening the shortcut again brings the open window to the front
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  app.whenReady().then(() => {
+    // The shop page may use the camera (barcode) and clipboard; outside pages get nothing
+    session.defaultSession.setPermissionRequestHandler((wc, _perm, cb) => {
+      const shop = shopUrl();
+      cb(Boolean(shop && isShopLink(wc.getURL(), shop)));
+    });
+    // First start of the installed app: start with Windows, so the counter is ready when the laptop is
+    if (!store.get().firstRunDone) {
+      if (app.isPackaged && process.platform === "win32") app.setLoginItemSettings({ openAtLogin: true });
+      store.set({ firstRunDone: true });
+    }
+    buildMenu();
+    createWindow();
+    void checkUpdates();
+    setInterval(() => void checkUpdates(), 6 * 60 * 60 * 1000);
+  });
+  app.on("window-all-closed", () => app.quit());
+}

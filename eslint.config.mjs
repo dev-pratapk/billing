@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     "public/sw.js",
     "agent/node_modules/**",
     "agent/dist/**",
+    "desktop/**", // own package with its own checks (ADR 0024)
   ]),
 ]);
 

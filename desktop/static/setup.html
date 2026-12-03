@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>VGR Boutique · Set up</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div class="logo">VGR</div>
+  <h1>Set up this laptop</h1>
+  <p>Type the shop's billing address. The owner has it. You only do this once.</p>
+  <form id="f">
+    <label for="url">Shop address</label>
+    <input id="url" name="url" placeholder="billing.vgrboutique.in" autocomplete="off" autofocus required>
+    <p class="error" id="err" role="alert"></p>
+    <button type="submit">Open the shop</button>
+  </form>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>
