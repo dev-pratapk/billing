@@ -26,5 +26,6 @@ supersedes the old one; don't edit history.
 | [0018](0018-automatic-print-and-whatsapp.md) | No success page; Print/WhatsApp ticks queue jobs; agents (Baileys on a VPS, silent print on the Windows laptop) do them | Partly changed by 0019 |
 | [0019](0019-print-in-browser-whatsapp-link-only.md) | Print in the browser right after Save (Chrome kiosk printing); WhatsApp sends the bill link only; printer agent removed | Accepted |
 | [0020](0020-receipt-design-12a.md) | 80 mm receipt design 12A: logo in greys, embedded fonts with ₹, QR to the bill link, big logos shrunk on upload | Accepted |
+| [0021](0021-ux-polish.md) | Dashboard (profit, vs before, cash, dead stock, backup reminder), product filters and list, bill chips and totals, customers not seen, quick tiles and scan sound | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

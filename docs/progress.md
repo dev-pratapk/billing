@@ -5,6 +5,18 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-03 · UX polish from the owner-view review (ADR 0021)
+
+- Looked at the screens on desktop and phone and fixed what got in the way. Owner said no to Tamil UI,
+  GST, credit and blouse / advance bookings, so those stay out.
+- Dashboard: sales vs yesterday/last week, profit (with how much of sales has a cost price), cash today,
+  a short "below zero" notice with Set all to 0, not sold in 30 days, backup reminder (migration 0021).
+- Products: full-width search, Low / Out of stock chips, Cards / List view. Bills: date chips, total of
+  the filter, "Missing numbers". Customers: not seen in 30/60/90 days with a WhatsApp hello.
+- New Bill: one-tap tiles of recently sold items, scan sound (with a button to mute), Log out asks first.
+- Tests: e2e/ux-polish.spec.ts (10); smoke test accepts the Log out question.
+- Pending for production: `pnpm db:migrate` (0013–0021).
+
 ## 2026-12-03 · 80 mm receipt design 12A (ADR 0020)
 
 - Showed 12 bill mock-ups (A4, A5, 80 mm) with the owner's real logo; owner picked 12A for the counter.

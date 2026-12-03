@@ -8,6 +8,7 @@ import { paiseToDbString } from "@/lib/billing/money";
 import {
   findSellableByCode,
   lookupCustomerByPhone,
+  quickItems,
   searchSellable,
   type CustomerLookup,
   type SellableVariant,
@@ -82,6 +83,12 @@ export async function saveBill(input: SaveBillInput): Promise<
   } catch (err) {
     return { ok: false, error: dbErrorMessage(err) };
   }
+}
+
+/** One-tap items for an empty New Bill (recently sold, or the newest while the shop is new). */
+export async function loadQuickItems(): Promise<ActionResult<{ items: SellableVariant[] }>> {
+  await requireUserOrThrow();
+  return { ok: true, items: await quickItems(12) };
 }
 
 /** Exact barcode lookup for the scan box. */

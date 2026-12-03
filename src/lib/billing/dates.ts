@@ -21,3 +21,8 @@ export function istDayEnd(day: string): Date | null {
 export function istToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
+
+/** Whole days from `then` until now (0 = today). */
+export function daysSince(then: Date): number {
+  return Math.floor((Date.now() - then.getTime()) / 86_400_000);
+}

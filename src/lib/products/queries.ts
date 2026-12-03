@@ -40,6 +40,10 @@ export type ProductListOptions = {
   ids?: string[];
   /** "name" (A–Z, default) or "newest" first. */
   order?: "name" | "newest";
+  /** Only products with a size/colour at or below its alert level ("low", includes out) or at 0 or less ("out"). */
+  stock?: "low" | "out";
+  /** The shop's default low-stock alert (used when an item has none of its own). */
+  lowDefault?: number;
   limit?: number;
   offset?: number;
 };
@@ -49,6 +53,10 @@ function productFilters(opts: ProductListOptions) {
   const q = opts.q?.trim() ?? "";
   const filters = [eq(products.isActive, true)];
   if (opts.categoryId) filters.push(eq(products.categoryId, opts.categoryId));
+  if (opts.stock) {
+    const level = opts.stock === "out" ? sql`0` : sql`coalesce(v.low_stock_threshold, ${opts.lowDefault ?? 3})`;
+    filters.push(sql`exists (select 1 from ${productVariants} v where v.product_id = ${products.id} and v.is_active and v.stock_qty <= ${level})`);
+  }
   if (opts.ids) filters.push(inArray(products.id, opts.ids.length ? opts.ids : ["00000000-0000-0000-0000-000000000000"]));
   if (q) {
     const p = likePattern(q);

@@ -21,17 +21,26 @@ export type CustomerRow = {
 };
 
 /** Customers with their paid-bill totals, net of refunds. Cancelled bills are not counted. */
-function customerFilter(q: string) {
+function customerFilter(q: string, awayDays?: number) {
   const term = q.trim();
-  return term ? or(ilike(customers.name, like(term)), sql`${customers.phone} like ${like(term)}`) : undefined;
+  const conds = [];
+  if (term) conds.push(or(ilike(customers.name, like(term)), sql`${customers.phone} like ${like(term)}`)!);
+  // Customers who bought before but not in the last N days (to call or message them)
+  if (awayDays) {
+    conds.push(
+      sql`exists (select 1 from invoices i where i.customer_id = ${customers.id} and i.status = 'paid')
+          and not exists (select 1 from invoices i where i.customer_id = ${customers.id} and i.status = 'paid' and i.invoice_date >= now() - make_interval(days => ${awayDays}))`,
+    );
+  }
+  return conds.length ? and(...conds) : undefined;
 }
 
-export async function countCustomers(q: string): Promise<number> {
-  const [row] = await getDb().select({ n: sql<number>`count(*)::int` }).from(customers).where(customerFilter(q));
+export async function countCustomers(q: string, awayDays?: number): Promise<number> {
+  const [row] = await getDb().select({ n: sql<number>`count(*)::int` }).from(customers).where(customerFilter(q, awayDays));
   return Number(row?.n ?? 0);
 }
 
-export async function listCustomers(q: string, page: { limit: number; offset: number } = { limit: 50, offset: 0 }): Promise<CustomerRow[]> {
+export async function listCustomers(q: string, page: { limit: number; offset: number } = { limit: 50, offset: 0 }, awayDays?: number): Promise<CustomerRow[]> {
   const rows = await getDb()
     .select({
       id: customers.id,
@@ -43,7 +52,7 @@ export async function listCustomers(q: string, page: { limit: number; offset: nu
     })
     .from(customers)
     .leftJoin(invoices, and(eq(invoices.customerId, customers.id), eq(invoices.status, "paid")))
-    .where(customerFilter(q))
+    .where(customerFilter(q, awayDays))
     .groupBy(customers.id)
     .orderBy(sql`max(${invoices.invoiceDate}) desc nulls last`, asc(customers.name), asc(customers.id))
     .limit(page.limit)
@@ -132,6 +141,16 @@ function billConds(f: BillFilters) {
     conds.push(or(ilike(customers.name, p), sql`${customers.phone} like ${p}`, ilike(invoices.invoiceNo, p))!);
   }
   return conds.length ? and(...conds) : undefined;
+}
+
+/** What the paid bills in this filter add up to (all pages, cancelled bills left out). */
+export async function billsPaidTotal(f: BillFilters): Promise<string> {
+  const [row] = await getDb()
+    .select({ sales: sql<string>`coalesce(sum(${invoices.grandTotal}) filter (where ${invoices.status} = 'paid'), 0)::text` })
+    .from(invoices)
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .where(billConds(f));
+  return row?.sales ?? "0.00";
 }
 
 export async function countBills(f: BillFilters): Promise<number> {

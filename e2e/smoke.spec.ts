@@ -26,6 +26,7 @@ test("owner can log in, move between pages and log out", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   expect(overflow, "no horizontal scroll").toBe(false);
 
+  page.once("dialog", (d) => void d.accept()); // "Log out?" asks first
   await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);

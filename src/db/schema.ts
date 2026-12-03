@@ -111,6 +111,8 @@ export const settings = pgTable(
     refundPermission: text("refund_permission").notNull().default("owner"),
     gstEnabled: boolean("gst_enabled").notNull().default(false),
     gstin: text("gstin"),
+    /** When the owner last downloaded the full backup (for the Dashboard reminder). */
+    lastBackupAt: timestamp("last_backup_at", { withTimezone: true }),
   },
   (t) => [check("settings_single_row", sql`${t.id} = 1`)],
 );

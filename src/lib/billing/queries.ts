@@ -104,3 +104,34 @@ export async function lookupCustomerByPhone(raw: string): Promise<CustomerLookup
   };
 }
 
+
+/**
+ * Items to show as one-tap tiles on an empty New Bill: the most sold in the last 30 days; while the
+ * shop is new (nothing sold yet) the newest items instead.
+ */
+export async function quickItems(limit = 12): Promise<SellableVariant[]> {
+  const sold = await getDb()
+    .select({ ...sellableColumns, qty: sum(schema.invoiceItems.qty) })
+    .from(schema.invoiceItems)
+    .innerJoin(invoices, eq(invoices.id, schema.invoiceItems.invoiceId))
+    .innerJoin(productVariants, eq(productVariants.id, schema.invoiceItems.variantId))
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eq(invoices.status, "paid"), eq(productVariants.isActive, true), eq(products.isActive, true), sql`${invoices.invoiceDate} >= now() - interval '30 days'`))
+    .groupBy(productVariants.id, products.id)
+    .orderBy(sql`sum(${schema.invoiceItems.qty}) desc`)
+    .limit(limit);
+  if (sold.length >= 4) {
+    return sold.map((row) => {
+      const v: Partial<typeof row> = { ...row };
+      delete v.qty;
+      return v as SellableVariant;
+    });
+  }
+  return getDb()
+    .select(sellableColumns)
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eq(productVariants.isActive, true), eq(products.isActive, true)))
+    .orderBy(sql`${products.createdAt} desc`)
+    .limit(limit);
+}

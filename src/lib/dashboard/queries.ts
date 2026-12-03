@@ -180,3 +180,49 @@ export async function stockAlerts() {
   const low = rows.filter((r) => r.stock >= 0 && r.stock <= r.threshold);
   return { negative, low: low.slice(0, 50), lowCount: low.length };
 }
+
+/**
+ * Profit for a period: what the sold lines brought in minus what they cost (the cost price kept on
+ * the item, updated by purchase entries). Returned lines count negatively. Lines whose item has no
+ * cost price are left out and reported as `uncovered` (their sales), so the owner sees how complete
+ * the number is.
+ */
+export async function periodProfit(p: Period) {
+  const b = bounds(p);
+  const [row] = await callSql<{ covered: string; cost: string; uncovered: string }>(sql`
+    with l as (${linesInPeriod(b)})
+    select coalesce(sum(l.amount) filter (where pv.cost_price is not null), 0)::text as covered,
+           coalesce(sum(l.qty * pv.cost_price) filter (where pv.cost_price is not null), 0)::text as cost,
+           coalesce(sum(l.amount) filter (where pv.cost_price is null), 0)::text as uncovered
+      from l left join product_variants pv on pv.id = l.variant_id`);
+  const covered = Number(row?.covered ?? 0);
+  const cost = Number(row?.cost ?? 0);
+  const uncovered = Number(row?.uncovered ?? 0);
+  const total = covered + uncovered;
+  return {
+    profit: (covered - cost).toFixed(2),
+    /** Share (0–100) of the period's sales that has a cost price. */
+    coverage: total > 0 ? Math.round((covered / total) * 100) : 100,
+  };
+}
+
+/** In stock but not sold for `days` days (items newer than that are not counted). */
+export async function deadStock(days = 30) {
+  const cond = sql`
+    pv.is_active and p.is_active and pv.stock_qty > 0
+    and p.created_at < now() - make_interval(days => ${days})
+    and not exists (
+      select 1 from invoice_items ii join invoices i on i.id = ii.invoice_id
+       where ii.variant_id = pv.id and i.status = 'paid' and i.invoice_date >= now() - make_interval(days => ${days}))`;
+  const [[tot], rows] = await Promise.all([
+    callSql<{ n: string; value: string }>(sql`
+      select count(*)::text as n, coalesce(sum(pv.stock_qty * pv.selling_price), 0)::text as value
+        from product_variants pv join products p on p.id = pv.product_id where ${cond}`),
+    callSql<{ name: string; color: string | null; size: string | null; sku: string; stock: number; value: string }>(sql`
+      select p.name, pv.color, pv.size, pv.sku, pv.stock_qty as stock, (pv.stock_qty * pv.selling_price)::text as value
+        from product_variants pv join products p on p.id = pv.product_id
+       where ${cond}
+       order by pv.stock_qty * pv.selling_price desc limit 10`),
+  ]);
+  return { count: Number(tot?.n ?? 0), value: money(tot?.value), top: rows.map((r) => ({ ...r, value: money(r.value) })) };
+}

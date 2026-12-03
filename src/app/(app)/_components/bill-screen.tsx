@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { Camera, Minus, Pause, Plus, Search, ScanBarcode, Trash2 } from "lucide-react";
+import { Camera, Minus, Pause, Plus, Search, ScanBarcode, Trash2, Volume2, VolumeX } from "lucide-react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,8 @@ import type { CustomerLookup, SellableVariant } from "@/lib/billing/queries";
 import { normalisePhone } from "@/lib/phone";
 import { useRouter } from "next/navigation";
 import { refundFor } from "@/lib/returns/calc";
-import { lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
+import { loadQuickItems, lookupCustomer, saveBill, scanCode, searchItems } from "../_actions/billing";
+import { playScan, setSound, soundServerSnapshot, soundSnapshot, subscribeSound } from "@/lib/billing/sound";
 import { saveExchange } from "../_actions/exchange";
 import { useOffline } from "@/components/offline-status";
 import { markOffline, runOnce, snapshotTooOld } from "@/lib/offline/engine";
@@ -129,6 +130,9 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
   const [cart, setCart] = useState<CartLine[]>([]);
   const [scan, setScan] = useState("");
   const [scanMiss, setScanMiss] = useState<string | null>(null);
+  const soundOn = useSyncExternalStore(subscribeSound, soundSnapshot, soundServerSnapshot);
+  // One-tap tiles for an empty bill: what sold recently (online only)
+  const [quick, setQuick] = useState<SellableVariant[]>([]);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<SellableVariant[]>([]);
   const [phone, setPhone] = useState("");
@@ -238,6 +242,19 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useEffect(() => {
+    if (exchange || localOnly) return;
+    let live = true;
+    loadQuickItems()
+      .then((r) => {
+        if (live && r.ok) setQuick(r.items);
+      })
+      .catch(() => undefined); // offline or a slow start: the tiles are a bonus
+    return () => {
+      live = false;
+    };
+  }, [exchange, localOnly]);
+
   function addVariant(v: SellableVariant) {
     setScanMiss(null);
     setError(null);
@@ -279,8 +296,13 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     startScan(async () => {
       const res = await read(() => scanCode(code), () => localScan(code)).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "Could not look up the code." }));
       if (!res.ok) return setError(res.error);
-      if (res.item) addVariant(res.item);
-      else setScanMiss(code);
+      if (res.item) {
+        playScan("ok");
+        addVariant(res.item);
+      } else {
+        playScan("miss");
+        setScanMiss(code);
+      }
     });
   }
 
@@ -292,8 +314,13 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
     startScan(async () => {
       const res = await read(() => scanCode(code), () => localScan(code)).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "Could not look up the code." }));
       if (!res.ok) return setError(res.error);
-      if (res.item) addVariant(res.item);
-      else setScanMiss(code);
+      if (res.item) {
+        playScan("ok");
+        addVariant(res.item);
+      } else {
+        playScan("miss");
+        setScanMiss(code);
+      }
       scanRef.current?.focus();
     });
   }
@@ -643,6 +670,19 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             >
               <Camera className="size-5" />
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 px-3"
+              aria-label={soundOn ? "Turn the scan sound off" : "Turn the scan sound on"}
+              aria-pressed={soundOn}
+              onClick={() => {
+                setSound(!soundOn);
+                if (!soundOn) playScan("ok");
+              }}
+            >
+              {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5 text-muted-foreground" />}
+            </Button>
           </div>
           {scanMiss && (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
@@ -742,9 +782,30 @@ export function BillScreen({ exchange, localOnly = false }: { exchange?: Exchang
             </ul>
           )}
           {cart.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-              Scan an item, or search for one above.
-            </p>
+            <div className="space-y-3">
+              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                Scan an item, or search for one above.
+              </p>
+              {!local && !exchange && quick.length > 0 && (
+                <section aria-label="Quick add" className="space-y-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground">Sold often. Tap to add</h3>
+                  <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    {quick.map((q) => (
+                      <li key={q.variantId}>
+                        <button
+                          type="button"
+                          onClick={() => addVariant(q)}
+                          className="flex h-full min-h-16 w-full flex-col items-start justify-between gap-1 rounded-xl border bg-card p-2.5 text-left hover:bg-muted"
+                        >
+                          <span className="line-clamp-2 text-sm font-medium">{[q.productName, q.color, q.size].filter(Boolean).join(" · ")}</span>
+                          <span className="text-sm tabular-nums text-muted-foreground">{inr(Math.round(Number(q.sellingPrice) * 100))}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
           ) : (
             <ul className="space-y-2">
               {cart.map((l, idx) => {

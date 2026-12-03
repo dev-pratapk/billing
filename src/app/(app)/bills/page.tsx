@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { istToday } from "@/lib/billing/dates";
 import { Pager } from "@/components/pager";
 import { MoreFilters } from "./_components/more-filters";
-import { countBills, itemCounts, listBills } from "@/lib/billing/history";
+import { billsPaidTotal, countBills, itemCounts, listBills } from "@/lib/billing/history";
+import { formatPaise } from "@/lib/billing/money";
 import { pageInfo, parsePage } from "@/lib/paging";
 import { requireUser } from "@/lib/session";
 
@@ -28,11 +29,27 @@ export default async function BillsPage({
   const to = sp.to && DATE.test(sp.to) ? sp.to : "";
   const filters = { from, to, paymentMode: sp.pay ?? "", status: sp.status ?? "", q: sp.q ?? "" };
   const activeFilters = [from, to, filters.paymentMode, filters.status].filter(Boolean).length;
-  const total = await countBills(filters);
+  const [total, paidTotal] = await Promise.all([countBills(filters), billsPaidTotal(filters)]);
   const info = pageInfo(parsePage(sp.page), PAGE_SIZE, total);
   const bills = await listBills(filters, { limit: PAGE_SIZE, offset: info.offset });
   const counts = await itemCounts(bills.map((b) => b.id));
   const today = istToday();
+  // Quick date chips keep the other filters
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const chips: { label: string; from: string; to: string }[] = [
+    { label: "Today", from: today, to: today },
+    { label: "Yesterday", from: day(-1), to: day(-1) },
+    { label: "This week", from: day(-((dow + 6) % 7)), to: today },
+    { label: "This month", from: `${today.slice(0, 8)}01`, to: today },
+  ];
+  const chipHref = (from: string, to: string) => {
+    const p = new URLSearchParams();
+    p.set("from", from);
+    p.set("to", to);
+    for (const [k, v] of [["pay", filters.paymentMode], ["status", filters.status], ["q", filters.q]] as const) if (v) p.set(k, v);
+    return `/bills?${p.toString()}`;
+  };
 
   return (
     <>
@@ -43,11 +60,27 @@ export default async function BillsPage({
             <Link href="/bills/day-end" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Day end</Link>
           )}
           <Link href="/bills/returns" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Returns</Link>
-          <Link href="/bills/void" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Void numbers</Link>
+          <Link href="/bills/void" className="inline-flex h-12 items-center rounded-lg border px-4 text-base hover:bg-muted">Missing numbers</Link>
         </div>
       </div>
 
-      <form className="mb-6 space-y-3 rounded-xl border bg-card p-4" role="search" aria-label="Find bills">
+      <nav aria-label="Quick dates" className="mb-3 flex flex-wrap gap-2">
+        {chips.map((c) => {
+          const on = from === c.from && to === c.to;
+          return (
+            <Link
+              key={c.label}
+              href={on ? "/bills" : chipHref(c.from, c.to)}
+              aria-current={on ? "true" : undefined}
+              className={`inline-flex h-11 items-center rounded-full border px-4 text-base font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
+            >
+              {c.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <form className="mb-4 space-y-3 rounded-xl border bg-card p-4" role="search" aria-label="Find bills">
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="sm:flex-1">
             <span className="sr-only">Search</span>
@@ -89,6 +122,9 @@ export default async function BillsPage({
             </label>
         </MoreFilters>
       </form>
+      <p className="mb-4 text-base text-muted-foreground" data-testid="bills-total">
+        {total === 0 ? "No bills here." : <><span className="font-semibold text-foreground">{total.toLocaleString("en-IN")} bill{total === 1 ? "" : "s"}</span> · {formatPaise(Math.round(Number(paidTotal) * 100))} paid{activeFilters > 0 || from || to || filters.q ? "" : " in all"}</>}
+      </p>
 
       {bills.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">No bills match these filters.</p>

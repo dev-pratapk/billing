@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Void bill numbers" };
+export const metadata: Metadata = { title: "Missing bill numbers" };
 
 const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -25,7 +25,7 @@ export default async function VoidNumbersPage() {
         <ArrowLeft className="size-5" /> Bills
       </Link>
       <PageHeader
-        title="Void bill numbers"
+        title="Missing bill numbers"
         description="Numbers saved for an offline laptop that were never used. They have no bill, so the bill numbers have no hidden gaps."
       />
       {rows.length === 0 ? (

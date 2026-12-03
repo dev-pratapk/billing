@@ -17,6 +17,8 @@ function isActive(pathname: string, href: string) {
 function useLogout() {
   const router = useRouter();
   return async () => {
+    // A tap on the wrong icon should not throw the person out (a bill not saved yet would be lost)
+    if (!window.confirm("Log out of VGR Boutique? A bill you have not saved will be lost.")) return;
     await authClient.signOut();
     router.replace("/login");
     router.refresh();
