@@ -6,6 +6,16 @@ export const OWNER = {
 };
 
 export async function login(page: Page) {
+  // Headless Chromium crashes while drawing a bill PDF (fonts, logo) in the hidden print frame that
+  // the app uses to print. Real Chrome prints fine. Drop those frames here; a test that wants to
+  // count prints installs its own check on top of this one.
+  await page.addInitScript(() => {
+    const append = Node.prototype.appendChild;
+    Node.prototype.appendChild = function <T extends Node>(this: Node, n: T): T {
+      if (n instanceof HTMLIFrameElement && String(n.src).startsWith("blob:")) return n;
+      return append.call(this, n) as T;
+    };
+  });
   await page.goto("/login");
   await page.fill("#email", OWNER.email);
   await page.fill("#password", OWNER.password);
