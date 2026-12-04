@@ -5,7 +5,7 @@
   "private": true,
   "description": "VGR Boutique billing for the shop's Windows laptop (ADR 0024)",
   "author": "VGR Boutique",
-  "main": "dist/main.cjs",
+  "main": "dist/main.mjs",
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && electron .",
@@ -15,15 +15,22 @@
     "release:win": "npm run build && electron-builder --win nsis --config electron-builder.config.cjs --publish always"
   },
   "dependencies": {
+    "@whiskeysockets/baileys": "6.7.24",
     "electron-updater": "6.8.11",
-    "pdf-to-printer": "5.8.1"
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
+    "pdf-to-printer": "5.8.1",
+    "pino": "10.3.1",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "@types/node": "20.19.43",
+    "@types/qrcode": "1.5.5",
     "electron": "38.8.6",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.1",
     "playwright": "1.63.0",
     "typescript": "5.9.3"
-  }
+  },
+  "type": "module"
 }

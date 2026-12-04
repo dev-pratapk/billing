@@ -2,25 +2,29 @@
  * VGR Boutique desktop app (ADR 0024): a window on the shop's live web app for the Windows counter
  * laptop. It keeps the login, starts with Windows, updates itself, and opens WhatsApp / outside links in
  * the normal browser, and prints bills with no print window on the printer chosen per size (D2).
- * The WhatsApp sender (D3) comes next.
+ * It can also run the shop's WhatsApp sender (D3), so no separate server is needed.
  *
  * Shop address: VGR_URL when the program starts (tests, trying a different server), else the one saved on
  * this laptop, else the one built into the installer, else the setup page asks for it.
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, session } from "electron";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PRINT_SIZES, printPdf, type PrintSize } from "./print";
+import { SenderHost } from "./sender";
 import { Store } from "./store";
 import { canOpenOutside, isShopLink, normaliseShopUrl } from "./urls";
 
 declare const __DEFAULT_URL__: string;
+const here = dirname(fileURLToPath(import.meta.url));
 
 // Tests and a second copy for trying things use their own folder so they never touch the shop's login
 if (process.env.VGR_USER_DATA) app.setPath("userData", process.env.VGR_USER_DATA);
 
 const store = new Store(join(app.getPath("userData"), "settings.json"));
-const staticPage = (name: string) => join(__dirname, "..", "static", name);
+const staticPage = (name: string) => join(here, "..", "static", name);
 let win: BrowserWindow | null = null;
+const sender = new SenderHost(app.getPath("userData"), () => shopUrl());
 
 function shopUrl(): string | null {
   return normaliseShopUrl(process.env.VGR_URL ?? "") ?? store.get().shopUrl ?? normaliseShopUrl(__DEFAULT_URL__);
@@ -43,7 +47,7 @@ function createWindow() {
     title: "VGR Boutique",
     backgroundColor: "#ffffff",
     autoHideMenuBar: true,
-    webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, spellcheck: false },
+    webPreferences: { preload: join(here, "preload.cjs"), contextIsolation: true, sandbox: true, spellcheck: false },
   });
   win.once("ready-to-show", () => {
     if (process.env.VGR_NO_MAXIMIZE !== "1") win?.maximize();
@@ -199,6 +203,18 @@ ipcMain.handle("vgr:test-print", async (e, size: unknown) => {
   }
 });
 
+// WhatsApp sender on this laptop (D3). The key comes from Settings in the shop app.
+ipcMain.handle("vgr:sender-status", (e) => (fromShop(e) ? sender.status() : null));
+ipcMain.handle("vgr:sender-start", async (e, key: unknown) => {
+  if (!fromShop(e) || typeof key !== "string" || key.length < 20 || key.length > 200) return "Not allowed here.";
+  await sender.begin(key);
+  return null;
+});
+ipcMain.handle("vgr:sender-stop", async (e) => {
+  if (!fromShop(e)) return;
+  await sender.end(true);
+});
+
 ipcMain.handle("vgr:version", () => app.getVersion());
 ipcMain.handle("vgr:save-shop-url", (e, raw: unknown) => {
   if (!e.senderFrame?.url.startsWith("file:")) return "Not allowed here.";
@@ -235,8 +251,17 @@ if (!app.requestSingleInstanceLock()) {
     }
     buildMenu();
     createWindow();
+    void sender.resume();
     void checkUpdates();
     setInterval(() => void checkUpdates(), 6 * 60 * 60 * 1000);
   });
   app.on("window-all-closed", () => app.quit());
+  // Close the WhatsApp connection cleanly before the app ends
+  let quitting = false;
+  app.on("before-quit", (e) => {
+    if (quitting) return;
+    quitting = true;
+    e.preventDefault();
+    void Promise.race([sender.end(false), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
+  });
 }

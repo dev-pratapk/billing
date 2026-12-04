@@ -14,6 +14,16 @@ export type Job = {
 
 export type AgentState = "ready" | "needs_qr" | "logged_out" | "error";
 
+/** The app answered with an error. status 401 = the key is unknown or was turned off in Settings. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export class Api {
   constructor(
     private readonly base: string,
@@ -28,7 +38,7 @@ export class Api {
       signal: AbortSignal.timeout(30_000),
     });
     const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-    if (!res.ok || !json?.ok) throw new Error(json?.error ?? `Server answered ${res.status}`);
+    if (!res.ok || !json?.ok) throw new ApiError(json?.error ?? `Server answered ${res.status}`, res.status);
     return json as T;
   }
 

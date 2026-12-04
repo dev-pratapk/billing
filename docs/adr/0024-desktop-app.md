@@ -1,6 +1,6 @@
 # 0024 Desktop app for the Windows counter laptop
 
-Status: Accepted (D1, D2 built; D3, D4 planned)
+Status: Accepted (D1–D3 built; D4 planned)
 
 ## Context
 The counter laptop runs Windows and uses the app in Chrome. Pain points: printing shows the print dialog
@@ -54,6 +54,6 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
   anyway" on first install; a code-signing certificate removes that later.
 - Tests: `cd desktop && npm install && xvfb-run -a npm test` starts the real app against a local server
   (address, outside links, setup page, no-connection page, printing to the chosen printer through
-  `VGR_PRINT_FAKE_DIR`). Not part of `scripts/verify.sh` (separate
+  `VGR_PRINT_FAKE_DIR`; the sender against a small stand-in agent API with `VGR_AGENT_FAKE_DIR`). Not part of `scripts/verify.sh` (separate
   install, needs a display).
 - The phone keeps using the PWA; nothing changes there.

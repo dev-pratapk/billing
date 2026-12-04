@@ -22,4 +22,19 @@ contextBridge.exposeInMainWorld("vgrDesktop", {
   setPrinter: (size: "thermal80" | "a4", name: string | null): Promise<void> => ipcRenderer.invoke("vgr:set-printer", size, name),
   /** Prints a short test page on the chosen printer. Returns an error message, or null. */
   testPrint: (size: "thermal80" | "a4"): Promise<string | null> => ipcRenderer.invoke("vgr:test-print", size),
+
+  // WhatsApp sender on this laptop (D3). Shop page only.
+  senderStatus: (): Promise<{
+    configured: boolean;
+    running: boolean;
+    state: "ready" | "needs_qr" | "logged_out" | "error";
+    detail: string | null;
+    name: string | null;
+    refused: string | null;
+    hasQr: boolean;
+  } | null> => ipcRenderer.invoke("vgr:sender-status"),
+  /** Saves the sender key made in Settings and starts sending. Returns an error message, or null. */
+  startSender: (key: string): Promise<string | null> => ipcRenderer.invoke("vgr:sender-start", key),
+  /** Stops sending and forgets the key and the WhatsApp link on this laptop. */
+  stopSender: (): Promise<void> => ipcRenderer.invoke("vgr:sender-stop"),
 });

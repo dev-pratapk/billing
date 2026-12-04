@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -17,7 +18,7 @@ let fakeCount = 0;
 
 /** SumatraPDF must be outside app.asar to run; electron-builder unpacks it (asarUnpack). */
 function sumatraPath(): string {
-  const dir = dirname(require.resolve("pdf-to-printer"));
+  const dir = dirname(createRequire(import.meta.url).resolve("pdf-to-printer"));
   return join(dir, "SumatraPDF-3.4.6-32.exe").replace(`app.asar${process.platform === "win32" ? "\\" : "/"}`, `app.asar.unpacked${process.platform === "win32" ? "\\" : "/"}`);
 }
 

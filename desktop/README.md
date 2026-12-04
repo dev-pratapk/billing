@@ -30,3 +30,9 @@ yet): More info → Run anyway. Log in once; the app opens by itself when the la
 Owner login → Settings → Print & WhatsApp → "This laptop's printers" (or App menu → Printers…; press Alt
 to show the menu). Choose the 80 mm receipt printer and the A4 printer, then Test print. A size with no
 printer chosen opens the normal print window.
+
+## WhatsApp sender on this laptop
+
+Owner login → Settings → Print & WhatsApp → WhatsApp sender → **Set up on this laptop**. Scan the QR that
+shows with the shop phone (WhatsApp → Linked devices → Link a device). Keep the app open; bills saved while
+it is closed go out when it is opened again. Log: `%APPDATA%\VGR Boutique\logs\whatsapp-sender.log`.

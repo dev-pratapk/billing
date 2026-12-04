@@ -11,7 +11,27 @@ export type VgrDesktop = {
   printers: () => Promise<{ list: { name: string; label: string }[]; chosen: Record<PrintSize, string | null> }>;
   setPrinter: (size: PrintSize, name: string | null) => Promise<void>;
   testPrint: (size: PrintSize) => Promise<string | null>;
+  /** WhatsApp sender on this laptop (D3). Missing in desktop apps older than D3. */
+  senderStatus?: () => Promise<DesktopSenderStatus | null>;
+  startSender?: (key: string) => Promise<string | null>;
+  stopSender?: () => Promise<void>;
 };
+
+export type DesktopSenderStatus = {
+  configured: boolean;
+  running: boolean;
+  state: "ready" | "needs_qr" | "logged_out" | "error";
+  detail: string | null;
+  name: string | null;
+  refused: string | null;
+  hasQr: boolean;
+};
+
+/** The desktop app, when it can run the WhatsApp sender. */
+export function desktopSender(): (VgrDesktop & Required<Pick<VgrDesktop, "senderStatus" | "startSender" | "stopSender">>) | null {
+  const d = desktopApp();
+  return d && d.senderStatus && d.startSender && d.stopSender ? (d as ReturnType<typeof desktopSender> & object) : null;
+}
 
 /** The desktop app's calls, or null in a normal browser. Only call from the browser (effects, clicks). */
 export function desktopApp(): VgrDesktop | null {

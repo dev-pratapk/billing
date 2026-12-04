@@ -1,5 +1,8 @@
 # VGR WhatsApp sender
 
+> Easier for one shop: run the sender inside the desktop app on the counter laptop (`desktop/`, ADR 0024),
+> Settings → Print & WhatsApp → "Set up on this laptop". This program is for running it on a server.
+
 After **Save** on the bill screen, the customer gets a WhatsApp message from the shop number with
 the bill link (ADR 0018, 0019). They open the link to see or download the bill PDF. This program
 sends those messages. It runs on a server that is always on (a small VPS).

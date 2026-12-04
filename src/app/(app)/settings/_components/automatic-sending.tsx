@@ -3,12 +3,13 @@
 import { useConfirm } from "@/components/confirm";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
-import { Copy, MessageCircle } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { Copy, Laptop, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PrintingSetup } from "./desktop-printers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { desktopSender, type DesktopSenderStatus } from "@/lib/desktop";
 import { createAgentLogin, retryFailedJob, sendingStatus, turnOffAgent, type AgentView, type SendingStatus } from "../agent-actions";
 
 const AgentQr = dynamic(() => import("./agent-qr").then((m) => m.AgentQr), {
@@ -23,15 +24,32 @@ const KINDS = {
     title: "WhatsApp sender",
     icon: MessageCircle,
     defaultName: "WhatsApp sender",
-    what: "Sends each bill's message with its link to the customer on WhatsApp from the shop number, right after Save. Runs on the server.",
+    what: "Sends each bill's message with its link to the customer on WhatsApp from the shop number, right after Save. Runs in the desktop app on the counter laptop, or on a server.",
   },
 } as const;
+
+const noSubscribe = () => () => {};
 
 /** Settings → Automatic sending. Refreshes every few seconds so the QR and status stay current. */
 export function AutomaticSending({ initial }: { initial: SendingStatus }) {
   const [status, setStatus] = useState(initial);
   const [pending, start] = useTransition();
   const [newToken, setNewToken] = useState<{ kind: AgentView["kind"]; token: string } | null>(null);
+  // In the desktop app the sender can run on this laptop (ADR 0024); null in a browser
+  const desk = useSyncExternalStore(noSubscribe, desktopSender, () => null);
+  const [laptop, setLaptop] = useState<DesktopSenderStatus | null>(null);
+
+  useEffect(() => {
+    if (!desk) return;
+    let live = true;
+    const read = () => void desk.senderStatus().then((s) => live && setLaptop(s), () => undefined);
+    read();
+    const t = setInterval(read, 3000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [desk]);
 
   useEffect(() => {
     let live = true;
@@ -62,16 +80,31 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
             waiting={status.pending[kind]}
             token={newToken?.kind === kind ? newToken.token : null}
             busy={pending}
-            onCreate={(name) =>
+            onLaptop={desk !== null}
+            laptop={laptop}
+            onCreate={(name, where) =>
               start(async () => {
                 const r = await createAgentLogin({ kind, name });
                 if (!r.ok) return void toast.error(r.error);
-                setNewToken({ kind, token: r.token });
+                if (where === "laptop" && desk) {
+                  // The key goes straight to the desktop app; nobody has to copy it
+                  const err = await desk.startSender(r.token);
+                  if (err) toast.error(err);
+                  else toast.success("The sender runs on this laptop. Scan the QR when it shows.");
+                  setLaptop(await desk.senderStatus());
+                } else {
+                  setNewToken({ kind, token: r.token });
+                }
                 await refresh();
               })
             }
             onTurnOff={(id) =>
               start(async () => {
+                // If this laptop runs it, stop it here too and forget the WhatsApp link
+                if (desk && (await desk.senderStatus())?.configured) {
+                  await desk.stopSender();
+                  setLaptop(await desk.senderStatus());
+                }
                 await turnOffAgent(id);
                 setNewToken(null);
                 await refresh();
@@ -121,6 +154,8 @@ function AgentCard({
   waiting,
   token,
   busy,
+  onLaptop,
+  laptop,
   onCreate,
   onTurnOff,
 }: {
@@ -129,14 +164,18 @@ function AgentCard({
   waiting: number;
   token: string | null;
   busy: boolean;
-  onCreate: (name: string) => void;
+  /** Shown inside the desktop app, which can run the sender itself. */
+  onLaptop: boolean;
+  laptop: DesktopSenderStatus | null;
+  onCreate: (name: string, where: "laptop" | "server") => void;
   onTurnOff: (id: string) => void;
 }) {
   const confirm = useConfirm();
   const k = KINDS[kind];
   const Icon = k.icon;
-  const [name, setName] = useState<string>(k.defaultName);
+  const [name, setName] = useState<string>(onLaptop ? "Counter laptop" : k.defaultName);
   const agent = agents[0] ?? null;
+  const runsHere = Boolean(agent && laptop?.running && laptop.name === agent.name);
 
   return (
     <section aria-label={k.title} className="space-y-3 rounded-xl border bg-card p-4">
@@ -155,6 +194,12 @@ function AgentCard({
             <span className="font-medium">{agent.name}</span> · {statusText(agent)}
           </p>
           {agent.detail && <p className="text-sm text-muted-foreground">{agent.detail}</p>}
+          {runsHere && (
+            <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm">
+              <Laptop className="mt-0.5 size-4 shrink-0" />
+              Runs on this laptop. Keep the app open: bills saved while it is closed go out when it is opened again.
+            </p>
+          )}
           {agent.online && agent.state === "needs_qr" && agent.qr && (
             <div className="space-y-2">
               <p className="text-sm">On the shop phone: WhatsApp → Settings → Linked devices → Link a device, then scan this.</p>
@@ -183,14 +228,26 @@ function AgentCard({
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            onCreate(name);
+            onCreate(name, onLaptop ? "laptop" : "server");
           }}
         >
           <label className="min-w-0 flex-1 space-y-1 text-sm">
             <span className="font-medium">Name</span>
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-12 text-base" aria-label={`${k.title} name`} />
           </label>
-          <Button type="submit" className="h-12 text-base" disabled={busy}>Set up</Button>
+          {onLaptop ? (
+            <>
+              <Button type="submit" className="h-12 text-base" disabled={busy}>
+                <Laptop />
+                Set up on this laptop
+              </Button>
+              <Button type="button" variant="ghost" className="h-12 text-base" disabled={busy} onClick={() => onCreate(name, "server")}>
+                For a server instead
+              </Button>
+            </>
+          ) : (
+            <Button type="submit" className="h-12 text-base" disabled={busy}>Set up</Button>
+          )}
         </form>
       )}
 

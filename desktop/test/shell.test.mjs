@@ -11,8 +11,40 @@ import { _electron as electron } from "playwright";
 let server, base;
 const opened = [];
 
+// A small stand-in for the app's agent API (ADR 0018): one bill waiting for WhatsApp
+const GOOD_KEY = "vgr_agent_test_key_0123456789";
+const agentLog = { beats: 0, finished: [], jobGiven: false };
+async function agentApi(req, res) {
+  let body = "";
+  for await (const c of req) body += c;
+  res.setHeader("content-type", "application/json");
+  if (req.headers.authorization !== `Bearer ${GOOD_KEY}`) {
+    res.statusCode = 401;
+    return res.end(JSON.stringify({ ok: false, error: "Unknown or turned-off agent token." }));
+  }
+  if (req.url === "/api/agent/heartbeat") {
+    agentLog.beats++;
+    return res.end(JSON.stringify({ ok: true, kind: "whatsapp", name: "Counter laptop" }));
+  }
+  if (req.url === "/api/agent/jobs/claim") {
+    const jobs = agentLog.jobGiven
+      ? []
+      : [{ id: "11111111-1111-4111-8111-111111111111", kind: "whatsapp", printSize: null, attempts: 1, phone: "9876543210", message: "Thank you! Your bill: http://x/b/abc", pdfStored: true, doc: { invoiceNo: "VGR-0042" } }];
+    agentLog.jobGiven = true;
+    return res.end(JSON.stringify({ ok: true, jobs }));
+  }
+  const m = req.url.match(/^\/api\/agent\/jobs\/([\w-]+)$/);
+  if (m) {
+    agentLog.finished.push({ id: m[1], ...JSON.parse(body) });
+    return res.end(JSON.stringify({ ok: true }));
+  }
+  res.statusCode = 404;
+  res.end(JSON.stringify({ ok: false, error: "Not found." }));
+}
+
 before(async () => {
-  server = createServer((req, res) => {
+  server = createServer(async (req, res) => {
+    if (req.url.startsWith("/api/agent/")) return agentApi(req, res);
     res.setHeader("content-type", "text/html");
     if (req.url === "/next") return res.end("<title>Next page</title><h1>Next</h1>");
     res.end(`<title>VGR Boutique</title><h1>Shop</h1>
@@ -137,6 +169,62 @@ test("the choice of printers is kept after the app is closed", async () => {
     assert.equal((await page.evaluate(() => window.vgrDesktop.printers())).chosen.a4, "Office A4");
     await app.close();
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("runs the WhatsApp sender on this laptop with the key from Settings, again after a restart", async () => {
+  const fake = mkdtempSync(join(tmpdir(), "vgr-wa-"));
+  const dir = mkdtempSync(join(tmpdir(), "vgr-sender-"));
+  const env = { ...process.env, VGR_URL: base, VGR_USER_DATA: dir, VGR_NO_MAXIMIZE: "1", VGR_AGENT_FAKE_DIR: fake };
+  const until = async (fn, what) => {
+    for (let i = 0; i < 80; i++) {
+      if (await fn()) return;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error(`Timed out: ${what}`);
+  };
+  try {
+    let app = await electron.launch({ args: [".", "--no-sandbox"], env });
+    let page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    const status = () => page.evaluate(() => window.vgrDesktop.senderStatus());
+    assert.equal((await status()).configured, false);
+
+    // A key that was turned off is refused and forgotten
+    await page.evaluate(() => window.vgrDesktop.startSender("vgr_agent_turned_off_key_000000"));
+    await until(async () => (await status()).refused, "refused");
+    assert.equal((await status()).configured, false);
+
+    // The right key: the waiting bill goes out (test mode writes it to a file)
+    assert.equal(await page.evaluate((k) => window.vgrDesktop.startSender(k), GOOD_KEY), null);
+    await until(() => agentLog.finished.length === 1, "bill sent");
+    assert.deepEqual(agentLog.finished[0], { id: "11111111-1111-4111-8111-111111111111", ok: true });
+    const sent = readFileSync(join(fake, "whatsapp.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.deepEqual(sent, [{ invoiceNo: "VGR-0042", phone: "9876543210", message: "Thank you! Your bill: http://x/b/abc" }]);
+    const s = await status();
+    assert.equal(s.running, true);
+    assert.equal(s.state, "ready");
+    assert.equal(s.name, "Counter laptop");
+    await app.close();
+
+    // Next start: the sender starts again by itself with the saved key
+    const beats = agentLog.beats;
+    app = await electron.launch({ args: [".", "--no-sandbox"], env });
+    page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    await until(() => agentLog.beats > beats, "heartbeat after restart");
+    await until(async () => (await status()).running, "running after restart");
+
+    // Turned off from Settings: stops and forgets the key
+    await page.evaluate(() => window.vgrDesktop.stopSender());
+    assert.deepEqual(
+      (({ configured, running }) => ({ configured, running }))(await status()),
+      { configured: false, running: false },
+    );
+    await app.close();
+  } finally {
+    rmSync(fake, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
   }
 });

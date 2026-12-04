@@ -5,6 +5,21 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-04 · Desktop app D3: WhatsApp sender inside the app (ADR 0024)
+
+- Sender loop moved to `agent/src/sender.ts` (`startSender`), shared by the server program and the desktop
+  app. 401 from the app now ends the loop with a clear reason (`ApiError`).
+- Desktop: Settings → Print & WhatsApp → "Set up on this laptop" hands the key straight to the app (kept
+  encrypted with `safeStorage`), starts again by itself after a restart, Turn off stops it and forgets the
+  key and WhatsApp link. Main process is ESM now. sharp left out of the installer.
+- Verified: desktop tests 8 pass (sender against a stand-in agent API: refused key forgotten, bill sent,
+  restarts by itself, stops); real Baileys inside Electron reached WhatsApp and put the QR on the heartbeat;
+  real app in the desktop window: Set up on this laptop → connected (test mode) → saved a bill with a phone
+  → message with the bill link sent → Turn off stopped the laptop sender.
+- Owner advice given: keep the ATPOS HL-300 for 80 mm, TVS BS-L100 Plus (or Zebra DS2208) scanner, A4
+  sticker sheets now and a TSC TE244 label printer later.
+- Next: D4 backup file and `update-desktop.cmd`; keep the app running in the tray when the window is closed.
+
 ## 2026-12-04 · Desktop app D2: print with no print window (ADR 0024)
 
 - Desktop app: choose the 80 mm and A4 printer once (kept on the laptop), Test print, silent print through
