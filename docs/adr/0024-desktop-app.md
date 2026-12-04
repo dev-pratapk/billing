@@ -1,6 +1,6 @@
 # 0024 Desktop app for the Windows counter laptop
 
-Status: Accepted (D1–D3 built; D4 planned)
+Status: Accepted (D1–D4 built)
 
 ## Context
 The counter laptop runs Windows and uses the app in Chrome. Pain points: printing shows the print dialog
@@ -31,8 +31,18 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
   Link by QR or 8-letter code in the app. The claim SQL (ADR 0018) already stops double sends, so a VPS
   sender can run as well later. Runs only while the laptop is on; bills saved while it is off go out
   when it is next opened.
-- **D4:** daily backup file to Documents, offline indicator in the title bar. Cash drawer later, once
-  the printer's drawer port is confirmed.
+- **D4 (done):**
+  - **Tray:** closing the window hides it; the app stays next to the clock (WhatsApp keeps sending, the
+    next bill opens at once). The tray menu shows WhatsApp and backup status, Back up now, Open backups
+    folder, Quit. Opening the shortcut again shows the window. First close shows a one-time hint.
+  - **Daily backup file:** once a day while the app is open, the same full backup zip as Settings →
+    Export & backup is saved in `Documents\VGR Boutique backups`, newest 30 kept. It uses the window's
+    login, so it only works with the owner logged in (staff: 403, tried again an hour later). It also
+    clears the Dashboard backup reminder. Settings → Export & backup shows "Backup on this laptop"
+    (last backup, Back up now, Open folder) inside the desktop app.
+  - **`desktop/update-desktop.cmd`:** double-click on the laptop: git pull, npm ci, build the installer,
+    close the app, install silently and open it again. Needs Git, Node.js 22 and the repository cloned.
+  - Cash drawer later, once the printer's drawer port is confirmed.
 - Installer: NSIS one-click, per user (no admin needed), desktop and Start-menu shortcuts. Built on
   Windows by the hand-started GitHub Actions workflow `.github/workflows/desktop.yml`; on Linux only the
   zip / unpacked build works (NSIS needs Wine).
@@ -54,6 +64,7 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
   anyway" on first install; a code-signing certificate removes that later.
 - Tests: `cd desktop && npm install && xvfb-run -a npm test` starts the real app against a local server
   (address, outside links, setup page, no-connection page, printing to the chosen printer through
-  `VGR_PRINT_FAKE_DIR`; the sender against a small stand-in agent API with `VGR_AGENT_FAKE_DIR`). Not part of `scripts/verify.sh` (separate
+  `VGR_PRINT_FAKE_DIR`; the sender against a small stand-in agent API with `VGR_AGENT_FAKE_DIR`; the
+  backup with owner / staff logins and `VGR_BACKUP_DIR`; the tray keeping the app open). Not part of `scripts/verify.sh` (separate
   install, needs a display).
 - The phone keeps using the PWA; nothing changes there.

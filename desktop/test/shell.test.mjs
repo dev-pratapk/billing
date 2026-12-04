@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron } from "playwright";
@@ -45,6 +45,19 @@ async function agentApi(req, res) {
 before(async () => {
   server = createServer(async (req, res) => {
     if (req.url.startsWith("/api/agent/")) return agentApi(req, res);
+    // Full backup: like the app, only for the owner's login (a cookie here)
+    if (req.url === "/api/export/backup") {
+      const who = /role=(\w+)/.exec(req.headers.cookie ?? "")?.[1];
+      if (!who) return (res.statusCode = 401), res.end("Please log in.");
+      if (who !== "owner") return (res.statusCode = 403), res.end("Only the owner can export data.");
+      res.setHeader("content-type", "application/zip");
+      res.setHeader("content-disposition", 'attachment; filename="vgr-backup_2026-12-04.zip"');
+      return res.end(Buffer.from("PK-test-zip"));
+    }
+    if (req.url.startsWith("/login-as-")) {
+      res.setHeader("set-cookie", `role=${req.url.slice(10)}; Path=/; Max-Age=86400`); // kept on disk, like the real login
+      return res.end("<h1>Logged in</h1>");
+    }
     res.setHeader("content-type", "text/html");
     if (req.url === "/next") return res.end("<title>Next page</title><h1>Next</h1>");
     res.end(`<title>VGR Boutique</title><h1>Shop</h1>
@@ -226,5 +239,77 @@ test("runs the WhatsApp sender on this laptop with the key from Settings, again 
   } finally {
     rmSync(fake, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("daily backup file: made with the owner's login, refused with staff, keeps the newest 30", async () => {
+  const backups = mkdtempSync(join(tmpdir(), "vgr-backups-"));
+  for (let d = 1; d <= 30; d++) writeFileSync(join(backups, `vgr-backup_2026-11-${String(d).padStart(2, "0")}.zip`), "old");
+  const { app, done } = await launch({ VGR_URL: base, VGR_BACKUP_DIR: backups, VGR_BACKUP_FIRST_MS: "60000000" });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    assert.match(await page.evaluate(() => window.vgrDesktop.backupNow()), /Not logged in/);
+
+    await page.goto(`${base}/login-as-staff`);
+    await page.goto(base);
+    assert.match(await page.evaluate(() => window.vgrDesktop.backupNow()), /Only the owner/);
+    assert.equal((await page.evaluate(() => window.vgrDesktop.backupStatus())).lastOk, null);
+
+    await page.goto(`${base}/login-as-owner`);
+    await page.goto(base);
+    assert.equal(await page.evaluate(() => window.vgrDesktop.backupNow()), null);
+    const st = await page.evaluate(() => window.vgrDesktop.backupStatus());
+    assert.equal(st.lastFile, "vgr-backup_2026-12-04.zip");
+    assert.equal(st.lastError, null);
+    assert.equal(st.folder, backups);
+    const files = readdirSync(backups).sort();
+    assert.equal(files.length, 30, "keeps the newest 30");
+    assert.equal(files[0], "vgr-backup_2026-11-02.zip");
+    assert.equal(files.at(-1), "vgr-backup_2026-12-04.zip");
+    assert.equal(readFileSync(join(backups, files.at(-1)), "utf8"), "PK-test-zip");
+  } finally {
+    await done();
+    rmSync(backups, { recursive: true, force: true });
+  }
+});
+
+test("the backup is made by itself after the app starts", async () => {
+  const backups = mkdtempSync(join(tmpdir(), "vgr-backups-"));
+  const dir = mkdtempSync(join(tmpdir(), "vgr-auto-"));
+  const env = { ...process.env, VGR_URL: base, VGR_USER_DATA: dir, VGR_NO_MAXIMIZE: "1", VGR_BACKUP_DIR: backups };
+  let app;
+  try {
+    // Log in as the owner first (the cookie is kept in the app's profile)
+    app = await electron.launch({ args: [".", "--no-sandbox"], env: { ...env, VGR_BACKUP_FIRST_MS: "60000000" } });
+    const page = await app.firstWindow();
+    await page.goto(`${base}/login-as-owner`);
+    await app.close();
+    app = await electron.launch({ args: [".", "--no-sandbox"], env: { ...env, VGR_BACKUP_FIRST_MS: "500" } });
+    await app.firstWindow();
+    for (let i = 0; i < 40 && readdirSync(backups).length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+    assert.deepEqual(readdirSync(backups), ["vgr-backup_2026-12-04.zip"]);
+  } finally {
+    await app?.close().catch(() => undefined);
+    rmSync(backups, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("closing the window keeps the app running in the tray; opening it again shows the window", async () => {
+  const { app, done } = await launch({ VGR_URL: base });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await new Promise((r) => setTimeout(r, 500));
+    const after = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()));
+    assert.deepEqual(after, [false], "window hidden, not closed; the app is still running");
+    // Opening the shortcut again (a second copy) brings it back
+    await app.evaluate(({ app }) => app.emit("second-instance"));
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible())), [true]);
+  } finally {
+    await done();
   }
 });

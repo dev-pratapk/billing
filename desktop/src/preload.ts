@@ -37,4 +37,11 @@ contextBridge.exposeInMainWorld("vgrDesktop", {
   startSender: (key: string): Promise<string | null> => ipcRenderer.invoke("vgr:sender-start", key),
   /** Stops sending and forgets the key and the WhatsApp link on this laptop. */
   stopSender: (): Promise<void> => ipcRenderer.invoke("vgr:sender-stop"),
+
+  // Daily backup file on this laptop (D4). Shop page only.
+  backupStatus: (): Promise<{ folder: string; lastOk: string | null; lastFile: string | null; lastError: string | null } | null> =>
+    ipcRenderer.invoke("vgr:backup-status"),
+  /** Makes a backup file now. Returns an error message, or null. */
+  backupNow: (): Promise<string | null> => ipcRenderer.invoke("vgr:backup-now"),
+  openBackupFolder: (): Promise<void> => ipcRenderer.invoke("vgr:backup-open"),
 });

@@ -5,6 +5,18 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-04 · Desktop app D4: tray, daily backup file, update script (ADR 0024)
+
+- Closing the window keeps the app in the tray (WhatsApp keeps sending); tray menu with status, Back up
+  now, backups folder, Quit.
+- Daily full backup zip in `Documents\VGR Boutique backups` with the owner's login (newest 30 kept);
+  Settings → Export & backup shows "Backup on this laptop" in the desktop app.
+- `desktop/update-desktop.cmd` (pull, build, silent install). Desktop app version 0.2.0.
+- Verified: desktop tests 11 pass (backup with no login / staff / owner, keeps 30, made by itself after
+  start; tray hides and shows the window). Real app in the desktop window: Back up now → 618 KB zip saved,
+  card shows the time. `update-desktop.cmd` not run here (Windows only).
+- Next: owner installs on the counter laptop and tries the ATPOS print, the WhatsApp QR and the tray.
+
 ## 2026-12-04 · Desktop app D3: WhatsApp sender inside the app (ADR 0024)
 
 - Sender loop moved to `agent/src/sender.ts` (`startSender`), shared by the server program and the desktop

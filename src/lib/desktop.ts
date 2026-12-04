@@ -15,7 +15,19 @@ export type VgrDesktop = {
   senderStatus?: () => Promise<DesktopSenderStatus | null>;
   startSender?: (key: string) => Promise<string | null>;
   stopSender?: () => Promise<void>;
+  /** Daily backup file on this laptop (D4). Missing in desktop apps older than D4. */
+  backupStatus?: () => Promise<DesktopBackupStatus | null>;
+  backupNow?: () => Promise<string | null>;
+  openBackupFolder?: () => Promise<void>;
 };
+
+export type DesktopBackupStatus = { folder: string; lastOk: string | null; lastFile: string | null; lastError: string | null };
+
+/** The desktop app, when it saves a backup file every day. */
+export function desktopBackup(): (VgrDesktop & Required<Pick<VgrDesktop, "backupStatus" | "backupNow" | "openBackupFolder">>) | null {
+  const d = desktopApp();
+  return d && d.backupStatus && d.backupNow && d.openBackupFolder ? (d as ReturnType<typeof desktopBackup> & object) : null;
+}
 
 export type DesktopSenderStatus = {
   configured: boolean;

@@ -7,9 +7,11 @@
  * Shop address: VGR_URL when the program starts (tests, trying a different server), else the one saved on
  * this laptop, else the one built into the installer, else the setup page asks for it.
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, session } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, session, Tray } from "electron";
+import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Backups, istDay } from "./backup";
 import { PRINT_SIZES, printPdf, type PrintSize } from "./print";
 import { SenderHost } from "./sender";
 import { Store } from "./store";
@@ -25,6 +27,10 @@ const store = new Store(join(app.getPath("userData"), "settings.json"));
 const staticPage = (name: string) => join(here, "..", "static", name);
 let win: BrowserWindow | null = null;
 const sender = new SenderHost(app.getPath("userData"), () => shopUrl());
+const backups = new Backups(store, () => shopUrl());
+let tray: Tray | null = null;
+/** True once the app is really ending (Quit), so closing the window no longer just hides it. */
+let quitting = false;
 
 function shopUrl(): string | null {
   return normaliseShopUrl(process.env.VGR_URL ?? "") ?? store.get().shopUrl ?? normaliseShopUrl(__DEFAULT_URL__);
@@ -52,6 +58,18 @@ function createWindow() {
   win.once("ready-to-show", () => {
     if (process.env.VGR_NO_MAXIMIZE !== "1") win?.maximize();
     win?.show();
+  });
+
+  // Closing the window keeps the app in the tray (next to the clock): WhatsApp keeps sending and the
+  // next bill opens at once. Quit from the tray menu or App → Quit ends it.
+  win.on("close", (e) => {
+    if (quitting || !tray) return;
+    e.preventDefault();
+    win?.hide();
+    if (!store.get().trayHintShown && process.platform === "win32") {
+      tray.displayBalloon({ title: "VGR Boutique is still open", content: "It keeps sending bills on WhatsApp. Click the VGR icon near the clock to open it." });
+      store.set({ trayHintShown: true });
+    }
   });
 
   const wc = win.webContents;
@@ -229,15 +247,54 @@ ipcMain.handle("vgr:retry", (e) => {
   openShop();
 });
 
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function createTray() {
+  if (process.env.VGR_NO_TRAY === "1") return;
+  const icon = nativeImage.createFromPath(staticPage("icon.png")).resize({ width: 16, height: 16 });
+  tray = new Tray(icon);
+  tray.setToolTip("VGR Boutique");
+  tray.on("click", showWindow);
+  const refresh = async () => {
+    const s = await sender.status();
+    const wa = !s.configured ? "WhatsApp: not on this laptop" : s.state === "ready" ? "WhatsApp: connected" : s.state === "needs_qr" ? "WhatsApp: scan the QR in Settings" : "WhatsApp: not connected";
+    const b = backups.status();
+    tray?.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: "Open VGR Boutique", click: showWindow },
+        { type: "separator" },
+        { label: wa, enabled: false },
+        { label: b.lastOk ? `Backup: ${istDay(new Date(b.lastOk)) === istDay() ? "today" : istDay(new Date(b.lastOk))}` : "Backup: none yet", enabled: false },
+        { label: "Back up now", click: () => void backups.now().then(refresh) },
+        { label: "Open backups folder", click: () => void shell.openPath(backups.folder) },
+        { type: "separator" },
+        { label: "Quit VGR Boutique", click: () => app.quit() },
+      ]),
+    );
+  };
+  void refresh();
+  setInterval(() => void refresh(), 15_000);
+}
+
+// Daily backup file (D4). Shop page only.
+ipcMain.handle("vgr:backup-status", (e) => (fromShop(e) ? backups.status() : null));
+ipcMain.handle("vgr:backup-now", (e) => (fromShop(e) ? backups.now() : "Not allowed here."));
+ipcMain.handle("vgr:backup-open", async (e) => {
+  if (!fromShop(e)) return;
+  await mkdir(backups.folder, { recursive: true });
+  await shell.openPath(backups.folder);
+});
+
 // One copy only: opening the shortcut again brings the open window to the front
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  });
+  app.on("second-instance", showWindow);
   app.whenReady().then(() => {
     // The shop page may use the camera (barcode) and clipboard; outside pages get nothing
     session.defaultSession.setPermissionRequestHandler((wc, _perm, cb) => {
@@ -251,13 +308,18 @@ if (!app.requestSingleInstanceLock()) {
     }
     buildMenu();
     createWindow();
+    createTray();
     void sender.resume();
+    // A backup file a day, a few minutes after start and then checked every hour
+    setTimeout(() => void backups.daily(), Number(process.env.VGR_BACKUP_FIRST_MS ?? 5 * 60 * 1000));
+    setInterval(() => void backups.daily(), 60 * 60 * 1000);
     void checkUpdates();
     setInterval(() => void checkUpdates(), 6 * 60 * 60 * 1000);
   });
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => {
+    if (!tray) app.quit();
+  });
   // Close the WhatsApp connection cleanly before the app ends
-  let quitting = false;
   app.on("before-quit", (e) => {
     if (quitting) return;
     quitting = true;

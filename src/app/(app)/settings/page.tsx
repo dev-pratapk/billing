@@ -14,6 +14,7 @@ import { LogoForm } from "./_components/logo-form";
 import { OfflineSetup } from "./_components/offline-setup";
 import { activeDevices } from "@/lib/offline/server";
 import { AutomaticSending } from "./_components/automatic-sending";
+import { DesktopBackup } from "./_components/desktop-backup";
 import { sendingStatus } from "./agent-actions";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -93,6 +94,7 @@ function BackupTab() {
         </div>
         <p className="text-sm text-muted-foreground">The backup holds every table as CSV. Keep a copy somewhere safe, for example Google Drive.</p>
       </section>
+      <DesktopBackup />
     </div>
   );
 }

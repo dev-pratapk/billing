@@ -36,3 +36,15 @@ printer chosen opens the normal print window.
 Owner login → Settings → Print & WhatsApp → WhatsApp sender → **Set up on this laptop**. Scan the QR that
 shows with the shop phone (WhatsApp → Linked devices → Link a device). Keep the app open; bills saved while
 it is closed go out when it is opened again. Log: `%APPDATA%\VGR Boutique\logs\whatsapp-sender.log`.
+
+## Tray and daily backup
+
+Closing the window keeps the app running next to the clock (the VGR icon). Right-click it to open, back
+up now, open the backups folder or quit. A full backup is saved every day in
+`Documents\VGR Boutique backups` while the owner is logged in (newest 30 kept).
+
+## Update on the laptop
+
+One time: install Git and Node.js 22, then `git clone` this repository. After that, double-click
+`desktop\update-desktop.cmd`: it gets the latest code, builds the installer and installs it. Login,
+printers and WhatsApp stay as they were.
