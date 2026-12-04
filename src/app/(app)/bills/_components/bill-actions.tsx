@@ -67,7 +67,7 @@ export function BillActions(p: Props) {
   function print(size: "a4" | "thermal80") {
     startBusy(() =>
       withDoc(async (doc) => {
-        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"));
+        await printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"), size);
       }),
     );
   }

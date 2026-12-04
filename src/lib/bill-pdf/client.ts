@@ -1,4 +1,5 @@
 /** Browser helpers shared by the success screen and the bill detail page. */
+import { desktopApp, type PrintSize } from "@/lib/desktop";
 
 export function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -9,8 +10,23 @@ export function downloadBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Prints a PDF through a hidden frame (desktop browsers). Phones should use Share instead. */
-export function printBlob(blob: Blob) {
+/**
+ * Prints a bill PDF. In the desktop app with a printer chosen for that size it prints with no print
+ * window (ADR 0024); otherwise, or when that fails, the browser's print window opens. Phones should use
+ * Share instead. Resolves to how it was printed.
+ */
+export async function printBlob(blob: Blob, size?: PrintSize): Promise<"silent" | "dialog"> {
+  const desk = size ? desktopApp() : null;
+  if (desk && size) {
+    const r = await desk.print(new Uint8Array(await blob.arrayBuffer()), size).catch(() => null);
+    if (r?.ok) return "silent";
+  }
+  printInFrame(blob);
+  return "dialog";
+}
+
+/** The browser's print window, through a hidden frame (desktop browsers). */
+function printInFrame(blob: Blob) {
   const url = URL.createObjectURL(blob);
   const frame = document.createElement("iframe");
   Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" });

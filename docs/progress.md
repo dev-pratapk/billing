@@ -5,6 +5,18 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-04 · Desktop app D2: print with no print window (ADR 0024)
+
+- Desktop app: choose the 80 mm and A4 printer once (kept on the laptop), Test print, silent print through
+  SumatraPDF (`pdf-to-printer`). Print calls only from the shop address.
+- Web app: `printBlob(blob, size)` uses the desktop app when a printer is chosen for that size, else the
+  print window as before (after Save, bill page, offline bills). Settings → Print & WhatsApp shows
+  "This laptop's printers" inside the desktop app, the Chrome `--kiosk-printing` help in a browser.
+- Verified: desktop tests 7 pass (printing into `VGR_PRINT_FAKE_DIR`, choice kept after restart); real app
+  in the desktop window: chose printers, Test print, saved a bill with Print bill ticked → 80 mm PDF
+  printed, no print window. Real printers not tried here (none in the container).
+- Next: D3 WhatsApp sender inside the desktop app; D4 backup file and `update-desktop.cmd`.
+
 ## 2026-12-03 · Desktop app D1: Windows shell (ADR 0024)
 
 - New `desktop/` package (Electron 38, own lock file): window on the live app, one copy, login kept,

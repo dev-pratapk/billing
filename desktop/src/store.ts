@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-export type Settings = { shopUrl: string | null; firstRunDone: boolean };
+export type Printers = { thermal80: string | null; a4: string | null };
+export type Settings = { shopUrl: string | null; firstRunDone: boolean; printers: Printers };
 
 export class Store {
   private data: Settings;
@@ -13,10 +14,15 @@ export class Store {
     } catch {
       // first start or a damaged file: start clean
     }
-    this.data = { shopUrl: typeof d.shopUrl === "string" ? d.shopUrl : null, firstRunDone: d.firstRunDone === true };
+    const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+    this.data = {
+      shopUrl: str(d.shopUrl),
+      firstRunDone: d.firstRunDone === true,
+      printers: { thermal80: str(d.printers?.thermal80), a4: str(d.printers?.a4) },
+    };
   }
   get(): Settings {
-    return { ...this.data };
+    return { ...this.data, printers: { ...this.data.printers } };
   }
   set(patch: Partial<Settings>) {
     this.data = { ...this.data, ...patch };

@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron } from "playwright";
@@ -87,5 +87,56 @@ test("shows the no-connection page when the shop cannot be reached", async () =>
     await page.waitForSelector("text=Cannot reach the shop app", { timeout: 15_000 });
   } finally {
     await done();
+  }
+});
+
+test("prints with no print window on the printer chosen for each size", async () => {
+  const fake = mkdtempSync(join(tmpdir(), "vgr-print-"));
+  const { app, done } = await launch({ VGR_URL: base, VGR_PRINT_FAKE_DIR: fake });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    const pdf = [37, 80, 68, 70, 45, 49, 46, 55]; // "%PDF-1.7"
+
+    // Nothing chosen yet: the shop app falls back to the print window
+    assert.deepEqual(await page.evaluate((b) => window.vgrDesktop.print(new Uint8Array(b), "a4"), pdf), { ok: false, reason: "not-set" });
+    assert.equal(await page.evaluate(() => window.vgrDesktop.testPrint("thermal80")), "Choose a printer first.");
+    assert.ok(Array.isArray((await page.evaluate(() => window.vgrDesktop.printers())).list));
+
+    await page.evaluate(() => window.vgrDesktop.setPrinter("a4", "Office A4"));
+    await page.evaluate(() => window.vgrDesktop.setPrinter("thermal80", "TVS RP3160"));
+    assert.deepEqual((await page.evaluate(() => window.vgrDesktop.printers())).chosen, { thermal80: "TVS RP3160", a4: "Office A4" });
+    assert.deepEqual(await page.evaluate((b) => window.vgrDesktop.print(new Uint8Array(b), "a4"), pdf), { ok: true });
+    assert.equal(await page.evaluate(() => window.vgrDesktop.testPrint("thermal80")), null);
+
+    const files = readdirSync(fake).sort();
+    assert.deepEqual(files, ["1-a4-Office_A4.pdf", "2-thermal80-TVS_RP3160.pdf"]);
+    assert.equal(readFileSync(join(fake, files[0]), "latin1"), "%PDF-1.7");
+    assert.ok(readFileSync(join(fake, files[1]), "latin1").startsWith("%PDF"), "test page is a PDF");
+
+    // A bad size is refused
+    assert.equal((await page.evaluate((b) => window.vgrDesktop.print(new Uint8Array(b), "a3"), pdf)).ok, false);
+  } finally {
+    await done();
+    rmSync(fake, { recursive: true, force: true });
+  }
+});
+
+test("the choice of printers is kept after the app is closed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "vgr-keep-"));
+  const env = { ...process.env, VGR_URL: base, VGR_USER_DATA: dir, VGR_NO_MAXIMIZE: "1" };
+  try {
+    let app = await electron.launch({ args: [".", "--no-sandbox"], env });
+    let page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    await page.evaluate(() => window.vgrDesktop.setPrinter("a4", "Office A4"));
+    await app.close();
+    app = await electron.launch({ args: [".", "--no-sandbox"], env });
+    page = await app.firstWindow();
+    await page.waitForSelector("h1:text('Shop')");
+    assert.equal((await page.evaluate(() => window.vgrDesktop.printers())).chosen.a4, "Office A4");
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

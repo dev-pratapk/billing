@@ -4,8 +4,9 @@ import { useConfirm } from "@/components/confirm";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Copy, MessageCircle, Printer } from "lucide-react";
+import { Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import { PrintingSetup } from "./desktop-printers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createAgentLogin, retryFailedJob, sendingStatus, turnOffAgent, type AgentView, type SendingStatus } from "../agent-actions";
@@ -78,7 +79,7 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
             }
           />
         ))}
-        <PrintingHelp />
+        <PrintingSetup />
       </div>
 
       {status.failed.length > 0 && (
@@ -111,29 +112,6 @@ export function AutomaticSending({ initial }: { initial: SendingStatus }) {
         </section>
       )}
     </div>
-  );
-}
-
-/** Printing happens in the browser on the counter laptop (ADR 0019). How to drop the print window. */
-function PrintingHelp() {
-  return (
-    <section aria-label="Printing" className="space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex items-start gap-3">
-        <Printer className="mt-0.5 size-6 shrink-0 text-primary" />
-        <div className="min-w-0 space-y-2">
-          <h3 className="text-base font-semibold">Printing</h3>
-          <p className="text-sm text-muted-foreground">
-            With &quot;Print bill&quot; ticked, the bill prints on this laptop right after Save. To print with no print window:
-          </p>
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <li>Set the bill printer as the default printer in Windows.</li>
-            <li>Right-click the Chrome shortcut → Properties. At the end of Target add a space and <code className="rounded bg-muted px-1">--kiosk-printing</code>, then OK.</li>
-            <li>Close every Chrome window and open Chrome from that shortcut.</li>
-          </ol>
-          <p className="text-sm text-muted-foreground">Bills made on a phone don&apos;t print at the counter; print them from the bill page.</p>
-        </div>
-      </div>
-    </section>
   );
 }
 

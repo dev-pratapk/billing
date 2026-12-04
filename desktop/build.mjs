@@ -2,7 +2,7 @@
 // VGR_URL at build time becomes the shop address the installer opens; without it the app asks on first start.
 import { build } from "esbuild";
 
-const common = { bundle: true, platform: "node", target: "node22", format: "cjs", external: ["electron", "electron-updater"], logLevel: "warning" };
+const common = { bundle: true, platform: "node", target: "node22", format: "cjs", external: ["electron", "electron-updater", "pdf-to-printer"], logLevel: "warning" };
 await build({
   ...common,
   entryPoints: ["src/main.ts"],

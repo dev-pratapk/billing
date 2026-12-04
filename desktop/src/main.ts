@@ -1,13 +1,15 @@
 /**
  * VGR Boutique desktop app (ADR 0024): a window on the shop's live web app for the Windows counter
  * laptop. It keeps the login, starts with Windows, updates itself, and opens WhatsApp / outside links in
- * the normal browser. Printing without the dialog (D2) and the WhatsApp sender (D3) come next.
+ * the normal browser, and prints bills with no print window on the printer chosen per size (D2).
+ * The WhatsApp sender (D3) comes next.
  *
  * Shop address: VGR_URL when the program starts (tests, trying a different server), else the one saved on
  * this laptop, else the one built into the installer, else the setup page asks for it.
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, session } from "electron";
 import { join } from "node:path";
+import { PRINT_SIZES, printPdf, type PrintSize } from "./print";
 import { Store } from "./store";
 import { canOpenOutside, isShopLink, normaliseShopUrl } from "./urls";
 
@@ -110,6 +112,13 @@ function buildMenu() {
             void win?.loadFile(staticPage("setup.html"));
           },
         },
+        {
+          label: "Printers…",
+          click: () => {
+            const shop = shopUrl();
+            if (shop) void win?.loadURL(`${shop}/settings?tab=sending`);
+          },
+        },
         { label: "Check for updates", enabled: app.isPackaged, click: () => void checkUpdates(true) },
         { type: "separator" },
         { role: "quit" },
@@ -133,6 +142,62 @@ async function checkUpdates(byHand = false) {
     if (byHand) void dialog.showMessageBox(win!, { type: "warning", message: "Could not check for updates.", detail: err instanceof Error ? err.message : String(err) });
   }
 }
+
+/** True when the call comes from the shop app itself (not an outside page or a local page). */
+function fromShop(e: Electron.IpcMainInvokeEvent): boolean {
+  const shop = shopUrl();
+  return Boolean(shop && e.senderFrame && isShopLink(e.senderFrame.url, shop));
+}
+const isSize = (v: unknown): v is PrintSize => PRINT_SIZES.includes(v as PrintSize);
+
+/** A one-page PDF that says the printer works, at the paper size (80 mm roll or A4). */
+async function testPage(size: PrintSize): Promise<Uint8Array> {
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  try {
+    const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+    const html = `<title>VGR Boutique test print</title><body style="font:14px sans-serif;margin:0;padding:8px"><h2 style="margin:0 0 6px">VGR Boutique</h2>
+      <p style="margin:0">Test print: ${size === "a4" ? "A4 printer" : "80 mm receipt printer"} works.</p><p style="margin:6px 0 0">${when}</p></body>`;
+    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const pageSize = size === "a4" ? "A4" : { width: 80 / 25.4, height: 50 / 25.4 };
+    return new Uint8Array(await w.webContents.printToPDF({ pageSize, margins: { marginType: "none" }, printBackground: false }));
+  } finally {
+    w.destroy();
+  }
+}
+
+ipcMain.handle("vgr:print", async (e, pdf: unknown, size: unknown) => {
+  if (!fromShop(e) || !isSize(size) || !(pdf instanceof Uint8Array) || pdf.byteLength > 20_000_000) return { ok: false, reason: "failed", error: "Not allowed" };
+  const printer = store.get().printers[size];
+  if (!printer) return { ok: false, reason: "not-set" };
+  try {
+    await printPdf(pdf, printer, size);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: "failed", error: err instanceof Error ? err.message : String(err) };
+  }
+});
+ipcMain.handle("vgr:printers", async (e) => {
+  if (!fromShop(e)) return { list: [], chosen: { thermal80: null, a4: null } };
+  const list = (await e.sender.getPrintersAsync()).map((p) => ({ name: p.name, label: p.displayName || p.name }));
+  return { list, chosen: store.get().printers };
+});
+ipcMain.handle("vgr:set-printer", (e, size: unknown, name: unknown) => {
+  if (!fromShop(e) || !isSize(size)) return;
+  const printers = store.get().printers;
+  printers[size] = typeof name === "string" && name.trim() ? name.trim().slice(0, 200) : null;
+  store.set({ printers });
+});
+ipcMain.handle("vgr:test-print", async (e, size: unknown) => {
+  if (!fromShop(e) || !isSize(size)) return "Not allowed here.";
+  const printer = store.get().printers[size];
+  if (!printer) return "Choose a printer first.";
+  try {
+    await printPdf(await testPage(size), printer, size);
+    return null;
+  } catch (err) {
+    return `Could not print: ${err instanceof Error ? err.message : String(err)}`;
+  }
+});
 
 ipcMain.handle("vgr:version", () => app.getVersion());
 ipcMain.handle("vgr:save-shop-url", (e, raw: unknown) => {

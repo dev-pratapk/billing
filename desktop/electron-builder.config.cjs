@@ -9,6 +9,8 @@ module.exports = {
   productName: "VGR Boutique",
   directories: { output: "release", buildResources: "build" },
   files: ["dist/**", "static/**", "package.json"],
+  // SumatraPDF (silent printing) cannot run from inside app.asar
+  asarUnpack: ["node_modules/pdf-to-printer/dist/*.exe"],
   win: { target: ["nsis"], artifactName: "VGR-Boutique-Setup-${version}.${ext}" },
   nsis: {
     oneClick: true,

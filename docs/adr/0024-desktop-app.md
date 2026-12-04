@@ -1,6 +1,6 @@
 # 0024 Desktop app for the Windows counter laptop
 
-Status: Accepted (D1 built; D2–D4 planned)
+Status: Accepted (D1, D2 built; D3, D4 planned)
 
 ## Context
 The counter laptop runs Windows and uses the app in Chrome. Pain points: printing shows the print dialog
@@ -20,8 +20,13 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
   checked at start and every 6 hours, installed on the next start. Page permissions (camera for barcodes,
   clipboard) only for the shop address. The page sees only `window.vgrDesktop` (preload, context
   isolation, sandbox).
-- **D2:** silent print. `vgrDesktop.print(pdf, "thermal80" | "a4")` prints to the printer chosen once per
-  size (desktop settings page); `printBlob` uses it when present, else the browser dialog as now.
+- **D2 (done):** silent print. `vgrDesktop.print(pdf, "thermal80" | "a4")` prints to the printer chosen
+  once per size, through SumatraPDF (`pdf-to-printer`, unpacked from app.asar) at no scale, since the
+  PDF is already the paper size. The choice is kept on the laptop and set on Settings → Print & WhatsApp
+  ("This laptop's printers", with Test print; App menu → Printers… opens it). `printBlob(blob, size)`
+  uses it after Save, on the bill page and for offline bills; with no printer chosen for that size, or
+  when printing fails, the browser's print window opens as before. Print calls are taken only from the
+  shop address. Labels keep the print window (the label printer and paper vary).
 - **D3:** WhatsApp sender inside the app, reusing `agent/src` (Baileys, the job claim loop, the pacing).
   Link by QR or 8-letter code in the app. The claim SQL (ADR 0018) already stops double sends, so a VPS
   sender can run as well later. Runs only while the laptop is on; bills saved while it is off go out
@@ -37,6 +42,8 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
   (Baileys) and would need a sidecar process anyway. Electron runs it in the main process.
 - **Bundling the Next.js app inside:** the app needs the server (Neon, R2, bill numbers), so a local copy
   gains nothing and every change would need a new installer.
+- **Printing the PDF from a hidden Electron window (`webContents.print({ silent: true })`):** Chromium's
+  PDF viewer prints blank pages when silent; SumatraPDF is the known-good path on Windows.
 - **Chrome `--kiosk-printing` shortcut:** prints to the default printer only, so 80 mm and A4 cannot both
   be silent; easy to lose when Chrome updates its shortcut.
 - **GitHub Releases for updates:** the code repository is private; the updater would need a token on
@@ -46,6 +53,7 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
 - Installer about 100 MB (Chromium inside). Unsigned for now: Windows SmartScreen shows "More info → Run
   anyway" on first install; a code-signing certificate removes that later.
 - Tests: `cd desktop && npm install && xvfb-run -a npm test` starts the real app against a local server
-  (address, outside links, setup page, no-connection page). Not part of `scripts/verify.sh` (separate
+  (address, outside links, setup page, no-connection page, printing to the chosen printer through
+  `VGR_PRINT_FAKE_DIR`). Not part of `scripts/verify.sh` (separate
   install, needs a display).
 - The phone keeps using the PWA; nothing changes there.

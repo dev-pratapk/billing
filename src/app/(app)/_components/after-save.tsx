@@ -11,8 +11,8 @@ const handled = new Set<string>();
 
 /**
  * Runs in the background right after Save (ADR 0019), while the next bill is being made:
- * prints the bill on this laptop's printer when asked (no print window when Chrome is started with
- * --kiosk-printing), and stores the A4 PDF so the bill link sent on WhatsApp opens it. Draws nothing.
+ * prints the bill on this laptop's printer when asked (no print window in the desktop app with printers
+ * chosen, ADR 0024, or in Chrome started with --kiosk-printing), and stores the A4 PDF so the bill link sent on WhatsApp opens it. Draws nothing.
  */
 export function AfterSave({
   invoiceId,
@@ -37,7 +37,7 @@ export function AfterSave({
         if (!res.ok) throw new Error(res.error);
         const a4 = renderBillPdf(withBillLink(res.doc), "a4").output("blob");
         if (print) {
-          printBlob(print === "a4" ? a4 : renderBillPdf(await forReceipt(res.doc), "thermal80").output("blob"));
+          await printBlob(print === "a4" ? a4 : renderBillPdf(await forReceipt(res.doc), "thermal80").output("blob"), print);
           printed = true;
         }
         await uploadBillPdf(invoiceId, a4).catch(() => null); // the link still works later from the bill page

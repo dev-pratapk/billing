@@ -74,7 +74,7 @@ function PrintNow({ bill, size, onPrinted }: { bill: OfflineBill; size: "a4" | "
         if (!live || printedBills.has(bill.clientId)) return true; // never twice for one bill
         printedBills.add(bill.clientId);
         const doc = { ...offlineBillDocument(bill, snap.shop), staff: snap.user.name.trim().split(/\s+/)[0] };
-        printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"));
+        await printBlob(renderBillPdf(size === "thermal80" ? await forReceipt(doc) : withBillLink(doc), size).output("blob"), size);
         return true;
       })
       .catch(() => false)
@@ -118,10 +118,10 @@ function DoneScreen(props: { bill: OfflineBill; onNewBill: () => void } | { prel
         <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && downloadBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"), billFileName(doc.invoiceNo, doc.customer?.name))}>
           Download PDF
         </Button>
-        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && printBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"))}>
+        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && void printBlob(renderBillPdf(withBillLink(doc), "a4").output("blob"), "a4")}>
           Print A4
         </Button>
-        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && void forReceipt(doc).then((d) => printBlob(renderBillPdf(d, "thermal80").output("blob")))}>
+        <Button variant="outline" className="h-12 text-base" disabled={!doc} onClick={() => doc && void forReceipt(doc).then((d) => printBlob(renderBillPdf(d, "thermal80").output("blob"), "thermal80"))}>
           Print 80 mm
         </Button>
       </div>

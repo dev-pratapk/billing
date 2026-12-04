@@ -15,7 +15,8 @@
     "release:win": "npm run build && electron-builder --win nsis --config electron-builder.config.cjs --publish always"
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "pdf-to-printer": "5.8.1"
   },
   "devDependencies": {
     "@types/node": "20.19.43",
