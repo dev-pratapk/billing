@@ -1,0 +1,250 @@
+# VGR Boutique pipeline (ADR 0025).
+#   Every push and pull request: all checks (typecheck, lint, unit, end-to-end on a fresh Postgres)
+#   and the desktop app's tests.
+#   Push to main, after the checks pass:
+#     - web app changed     → deploy to Cloudflare (when DEPLOY_WEB is "true"). It first reads the
+#                             production database (read only); if database changes are missing it stops,
+#                             so new code never runs on an old database. The changes are applied only by a
+#                             person, with the "Apply database changes" workflow (db-migrate.yml).
+#     - desktop app changed → build the Windows installer and publish it to the public releases
+#                             repository; installed apps update themselves (when DESKTOP_RELEASES_REPO is set)
+# Settings it reads (GitHub → Settings → Secrets and variables → Actions), see docs/deploy.md:
+#   variables: APP_URL, DEPLOY_WEB, DESKTOP_RELEASES_REPO
+#   secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, PROD_DATABASE_URL, DESKTOP_RELEASES_TOKEN
+name: Pipeline
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_desktop:
+        description: "Publish a desktop app version even if desktop/ did not change"
+        type: boolean
+        default: false
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+      desktop: ${{ steps.diff.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          FORCE_DESKTOP: ${{ inputs.release_desktop }}
+        run: |
+          if [[ "$EVENT" != "push" || -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files="$(git ls-files)"   # first push or a manual run: treat everything as changed
+          else
+            files="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
+          fi
+          # Web app: anything except docs, the desktop app and the server WhatsApp program
+          web=false; echo "$files" | grep -Ev '^(docs/|desktop/|agent/|\.github/workflows/|[^/]+\.md$)' | grep -q . && web=true
+          # Desktop app: its folder, plus the shared code it bundles (sender, bill PDF)
+          desktop=false; echo "$files" | grep -Eq '^(desktop/|agent/src/|src/lib/bill-pdf/|src/lib/billing/)' && desktop=true
+          [[ "$FORCE_DESKTOP" == "true" ]] && desktop=true
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
+          echo "web: $web, desktop: $desktop"
+
+  verify:
+    name: Checks and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vgr_e2e
+      # Test-only values for a throwaway database; the real ones live in Cloudflare
+      BETTER_AUTH_SECRET: ci-test-secret-not-used-anywhere-else-0123456789
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vgr_e2e
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Server WhatsApp program (typecheck and the auto-send test use it)
+        run: npm ci --no-audit --no-fund
+        working-directory: agent
+      - name: Browser for the end-to-end tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: scripts/verify.sh
+        run: scripts/verify.sh
+      - name: Screenshots of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  desktop-test:
+    name: Desktop app tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Tests (real Electron on a virtual screen)
+        run: xvfb-run -a npm test
+
+  deploy-web:
+    name: Deploy web app
+    needs: [changes, verify]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.web == 'true' && vars.DEPLOY_WEB == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HAS_PROD_DB: ${{ secrets.PROD_DATABASE_URL != '' }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Settings are in place
+        shell: bash
+        run: |
+          missing=""
+          [[ -z "$APP_URL" ]] && missing+=" variable APP_URL"
+          [[ -z "$CLOUDFLARE_API_TOKEN" ]] && missing+=" secret CLOUDFLARE_API_TOKEN"
+          [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]] && missing+=" secret CLOUDFLARE_ACCOUNT_ID"
+          [[ "$HAS_PROD_DB" != "true" ]] && missing+=" secret PROD_DATABASE_URL"
+          if [[ -n "$missing" ]]; then echo "::error::Missing:$missing (see docs/deploy.md)"; exit 1; fi
+      - name: Database is up to date (read only)
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          set +e; pnpm -s db:pending; code=$?; set -e
+          if [[ $code == 0 ]]; then exit 0; fi
+          if [[ $code == 3 ]]; then
+            echo "::error::The production database is missing the changes listed above. Not deploying, so new code never runs on an old database. Run Actions → 'Apply database changes', then re-run this job."
+          else
+            echo "::error::Could not read the production database."
+          fi
+          exit 1
+      - name: Shop address for logins
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const f = "wrangler.jsonc";
+            const s = fs.readFileSync(f, "utf8").replace(/("BETTER_AUTH_URL":\s*)"[^"]*"/, (_, k) => k + JSON.stringify(process.env.APP_URL));
+            fs.writeFileSync(f, s);'
+          grep -n BETTER_AUTH_URL wrangler.jsonc
+      - name: Build for Cloudflare
+        run: pnpm exec opennextjs-cloudflare build
+      - name: Size check (free plan limit 3 MB gzip)
+        shell: bash
+        run: |
+          pnpm exec wrangler deploy --dry-run --outdir /tmp/cf 2>&1 | tee /tmp/cf.log
+          kib=$(grep -oE 'gzip: [0-9.,]+ KiB' /tmp/cf.log | grep -oE '[0-9.,]+' | tr -d ',' | tail -1)
+          echo "Worker gzip size: ${kib:-unknown} KiB"
+          if [[ -n "$kib" ]] && awk "BEGIN{exit !($kib > 3000)}"; then echo "::error::Worker is ${kib} KiB gzip, over the 3 MB limit."; exit 1; fi
+      - name: Deploy
+        run: pnpm exec opennextjs-cloudflare deploy
+      - name: The app answers
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL/login" || true)
+            [[ "$code" == 200 ]] && { echo "Live: $APP_URL"; exit 0; }
+            sleep 10
+          done
+          echo "::error::$APP_URL/login did not answer 200 after the deploy"; exit 1
+
+  release-desktop:
+    name: Publish desktop app
+    needs: [changes, verify, desktop-test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.desktop == 'true' && vars.DESKTOP_RELEASES_REPO != ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-desktop
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      DESKTOP_RELEASES_REPO: ${{ vars.DESKTOP_RELEASES_REPO }}
+      VGR_URL: ${{ vars.APP_URL }}
+      GH_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Version (major.minor from package.json, then the run number)
+        run: |
+          v=$(node -p 'const [a,b]=require("./package.json").version.split(".");`${a}.${b}.${process.env.GITHUB_RUN_NUMBER}`')
+          npm version "$v" --no-git-tag-version --allow-same-version
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Build and publish the installer
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then echo "::error::Missing secret DESKTOP_RELEASES_TOKEN (see docs/deploy.md)"; exit 1; fi
+          npm run build
+          npx electron-builder --win nsis --config electron-builder.config.cjs --publish always
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VGR-Boutique-Setup-${{ env.VERSION }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/latest.yml
+          if-no-files-found: error
+      - name: Summary
+        run: echo "Desktop app $VERSION published to https://github.com/$DESKTOP_RELEASES_REPO/releases. Installed apps pick it up within an hour." >> "$GITHUB_STEP_SUMMARY"

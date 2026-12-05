@@ -11,14 +11,11 @@ VGR_URL=http://localhost:3000 npm start     # or no VGR_URL: the app asks for th
 xvfb-run -a npm test                        # Linux without a screen; plain `npm test` elsewhere
 ```
 
-## Make the installer
+## Make the installer and updates
 
-On GitHub: Actions → **Desktop app** → Run workflow (type the shop address). The `.exe` is in the run's
-Artifacts. On a Windows PC: `npm ci && set VGR_URL=https://… && npm run dist:win` → `release/`.
-
-Updates: set the repository variable `VGR_UPDATE_URL` to a public folder (for example an R2 bucket with a
-public address), build, and copy `release/*.exe` and `release/latest.yml` there. Installed apps pick it up
-within 6 hours and switch on the next start.
+The pipeline does it (ADR 0025, `docs/deploy.md`): every push to `main` that changes the desktop app
+publishes a new version to the public releases repository, and installed apps update themselves (in the
+tray, never during a bill). By hand on a Windows PC: `npm ci && npm run dist:win` → `release/`.
 
 ## Install on the counter laptop
 

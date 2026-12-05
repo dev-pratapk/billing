@@ -8,13 +8,14 @@
  * this laptop, else the one built into the installer, else the setup page asks for it.
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, session, Tray } from "electron";
-import { mkdir } from "node:fs/promises";
+import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Backups, istDay } from "./backup";
 import { PRINT_SIZES, printPdf, type PrintSize } from "./print";
 import { SenderHost } from "./sender";
 import { Store } from "./store";
+import { shouldInstallNow } from "./update-rules";
 import { canOpenOutside, isShopLink, normaliseShopUrl } from "./urls";
 
 declare const __DEFAULT_URL__: string;
@@ -55,6 +56,8 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: { preload: join(here, "preload.cjs"), contextIsolation: true, sandbox: true, spellcheck: false },
   });
+  win.on("hide", () => (hiddenSince = Date.now()));
+  win.on("show", () => (hiddenSince = null));
   win.once("ready-to-show", () => {
     if (process.env.VGR_NO_MAXIMIZE !== "1") win?.maximize();
     win?.show();
@@ -152,17 +155,59 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// ---- Updates (ADR 0025) ----------------------------------------------------------------------
+// New versions come from the release pipeline. They download in the background and install when the
+// window has been in the tray for a few minutes (never in the middle of a bill), or on "Restart to update".
+type Updater = import("electron-updater").AppUpdater;
+let updater: Updater | null = null;
+let updateReady: string | null = null;
+let hiddenSince: number | null = null;
+
+const updateLog = (msg: string) =>
+  void mkdir(join(app.getPath("userData"), "logs"), { recursive: true })
+    .then(() => appendFile(join(app.getPath("userData"), "logs", "updates.log"), `${new Date().toISOString()}  ${msg}\n`))
+    .catch(() => undefined);
+
+async function getUpdater(): Promise<Updater> {
+  if (updater) return updater;
+  // electron-updater is CommonJS with getters: its named export is not seen from ESM, use the default
+  const mod = await import("electron-updater");
+  const u = ((mod as unknown as { default?: { autoUpdater: Updater } }).default ?? (mod as unknown as { autoUpdater: Updater })).autoUpdater;
+  u.autoDownload = true;
+  u.autoInstallOnAppQuit = true;
+  u.on("error", (err) => updateLog(`error: ${err?.message ?? err}`));
+  u.on("update-available", (info) => updateLog(`downloading ${info.version}`));
+  u.on("update-downloaded", (info) => {
+    updateReady = info.version;
+    updateLog(`ready ${info.version}`);
+    void refreshTray();
+  });
+  updater = u;
+  return u;
+}
+
 async function checkUpdates(byHand = false) {
   if (!app.isPackaged) return;
   try {
-    const { autoUpdater } = await import("electron-updater");
-    autoUpdater.autoInstallOnAppQuit = true;
-    // Downloads in the background; the new version starts the next time the app is opened
-    const r = await autoUpdater.checkForUpdatesAndNotify({ title: "VGR Boutique update ready", body: "It will be used the next time you open the app." });
-    if (byHand && !r?.isUpdateAvailable) void dialog.showMessageBox(win!, { message: "You have the latest version.", detail: `Version ${app.getVersion()}` });
+    const u = await getUpdater();
+    const r = await u.checkForUpdates();
+    if (byHand) {
+      const newer = r?.isUpdateAvailable ? r.updateInfo.version : null;
+      void dialog.showMessageBox(win!, newer
+        ? { message: `Version ${newer} is downloading.`, detail: "It installs by itself when the app is in the tray (closed window), or use Restart to update in the tray menu." }
+        : { message: "You have the latest version.", detail: `Version ${app.getVersion()}` });
+    }
   } catch (err) {
+    updateLog(`check failed: ${err instanceof Error ? err.message : err}`);
     if (byHand) void dialog.showMessageBox(win!, { type: "warning", message: "Could not check for updates.", detail: err instanceof Error ? err.message : String(err) });
   }
+}
+
+function installUpdate() {
+  if (!updater || !updateReady) return;
+  updateLog(`installing ${updateReady}`);
+  // Silent install, then the new version opens by itself
+  updater.quitAndInstall(true, true);
 }
 
 /** True when the call comes from the shop app itself (not an outside page or a local page). */
@@ -260,25 +305,34 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip("VGR Boutique");
   tray.on("click", showWindow);
-  const refresh = async () => {
-    const s = await sender.status();
-    const wa = !s.configured ? "WhatsApp: not on this laptop" : s.state === "ready" ? "WhatsApp: connected" : s.state === "needs_qr" ? "WhatsApp: scan the QR in Settings" : "WhatsApp: not connected";
-    const b = backups.status();
-    tray?.setContextMenu(
-      Menu.buildFromTemplate([
-        { label: "Open VGR Boutique", click: showWindow },
-        { type: "separator" },
-        { label: wa, enabled: false },
-        { label: b.lastOk ? `Backup: ${istDay(new Date(b.lastOk)) === istDay() ? "today" : istDay(new Date(b.lastOk))}` : "Backup: none yet", enabled: false },
-        { label: "Back up now", click: () => void backups.now().then(refresh) },
-        { label: "Open backups folder", click: () => void shell.openPath(backups.folder) },
-        { type: "separator" },
-        { label: "Quit VGR Boutique", click: () => app.quit() },
-      ]),
-    );
-  };
-  void refresh();
-  setInterval(() => void refresh(), 15_000);
+  void refreshTray();
+  setInterval(() => void refreshTray(), 15_000);
+}
+
+async function refreshTray() {
+  if (!tray) return;
+  const s = await sender.status();
+  const wa = !s.configured ? "WhatsApp: not on this laptop" : s.state === "ready" ? "WhatsApp: connected" : s.state === "needs_qr" ? "WhatsApp: scan the QR in Settings" : "WhatsApp: not connected";
+  const b = backups.status();
+  tray?.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Open VGR Boutique", click: showWindow },
+      { type: "separator" },
+      { label: wa, enabled: false },
+      { label: b.lastOk ? `Backup: ${istDay(new Date(b.lastOk)) === istDay() ? "today" : istDay(new Date(b.lastOk))}` : "Backup: none yet", enabled: false },
+      { label: "Back up now", click: () => void backups.now().then(refreshTray) },
+      { label: "Open backups folder", click: () => void shell.openPath(backups.folder) },
+      { type: "separator" },
+      ...(updateReady
+        ? [
+            { label: `Update ${updateReady} ready: installs when the window is closed`, enabled: false },
+            { label: "Restart to update now", click: installUpdate },
+          ]
+        : [{ label: `Version ${app.getVersion()}`, enabled: false }]),
+      { type: "separator" },
+      { label: "Quit VGR Boutique", click: () => app.quit() },
+    ]),
+  );
 }
 
 // Daily backup file (D4). Shop page only.
@@ -313,8 +367,19 @@ if (!app.requestSingleInstanceLock()) {
     // A backup file a day, a few minutes after start and then checked every hour
     setTimeout(() => void backups.daily(), Number(process.env.VGR_BACKUP_FIRST_MS ?? 5 * 60 * 1000));
     setInterval(() => void backups.daily(), 60 * 60 * 1000);
+    // Tests: prove the updater loads inside Electron (the packaged app is the only place it runs)
+    if (process.env.VGR_UPDATE_SELFTEST === "1") {
+      void getUpdater().then(
+        (u) => console.log(`updater-selftest: ${typeof u.checkForUpdates}`),
+        (e) => console.log(`updater-selftest: failed ${e?.message ?? e}`),
+      );
+    }
+    // New versions: look at start and every hour; install once the window has been in the tray a while
     void checkUpdates();
-    setInterval(() => void checkUpdates(), 6 * 60 * 60 * 1000);
+    setInterval(() => void checkUpdates(), 60 * 60 * 1000);
+    setInterval(() => {
+      if (shouldInstallNow({ updateReady: updateReady !== null, windowVisible: Boolean(win?.isVisible()), hiddenSince, now: Date.now() })) installUpdate();
+    }, 30_000);
   });
   app.on("window-all-closed", () => {
     if (!tray) app.quit();

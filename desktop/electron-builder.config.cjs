@@ -1,7 +1,17 @@
-// Windows installer settings (ADR 0024).
-// VGR_UPDATE_URL: a public folder (for example an R2 bucket with a public address) that holds the
-// installer and latest.yml. When it is set, the installed app looks there for updates.
+// Windows installer settings (ADR 0024, 0025).
+// Where installed apps look for new versions (the release pipeline publishes there):
+//   DESKTOP_RELEASES_REPO  "owner/name" of a PUBLIC GitHub repository that only holds the installers
+//                          (the code repository is private, and laptops must not need a token)
+//   VGR_UPDATE_URL         or a public folder (e.g. an R2 bucket) with the installer and latest.yml
+// Neither set: the app does not update itself (update-desktop.cmd still works).
+const releasesRepo = process.env.DESKTOP_RELEASES_REPO?.trim();
 const updateUrl = process.env.VGR_UPDATE_URL?.trim();
+const [owner, repo] = (releasesRepo ?? "").split("/");
+const publish = owner && repo
+  ? [{ provider: "github", owner, repo, releaseType: "release" }]
+  : updateUrl
+    ? [{ provider: "generic", url: updateUrl }]
+    : null;
 
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
@@ -26,5 +36,5 @@ module.exports = {
     createStartMenuShortcut: true,
     shortcutName: "VGR Boutique",
   },
-  publish: updateUrl ? [{ provider: "generic", url: updateUrl }] : null,
+  publish,
 };

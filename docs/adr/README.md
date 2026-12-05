@@ -30,5 +30,6 @@ supersedes the old one; don't edit history.
 | [0022](0022-a4-bill-p1.md) | A4 bill design P1 "Rose Royale": pink and gold, tagline, amount in words, QR to the bill link | Accepted |
 | [0023](0023-app-structure.md) | App structure: grouped navigation, phone More sheet, section tabs, in-app confirm boxes, filters in a sheet, dd MMM yyyy date picker | Accepted |
 | [0024](0024-desktop-app.md) | Windows desktop app: Electron window on the live app, keeps login, starts with Windows, auto-update, silent print to a printer per size, WhatsApp sender inside the app, tray, daily backup file | Accepted |
+| [0025](0025-pipeline.md) | Pipeline: checks on every push; on main, web deploy (stops if production database changes are missing) and desktop releases to a public repo with self-update in the tray | Accepted |
 
 Template for a new one: copy any file, keep the headings: Context, Decision, Rejected, Consequences.

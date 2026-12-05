@@ -1,0 +1,49 @@
+# Apply database changes to PRODUCTION (ADR 0025). Never runs by itself: only when the owner starts it
+# (Actions → Apply database changes → Run workflow) and types APPLY. The deploy job then goes ahead.
+# Before running it, make a backup (Settings → Export & backup, or the desktop app's daily file) and,
+# for a big change, a Neon branch of production to fall back to.
+name: Apply database changes
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type APPLY to change the production database'
+        required: true
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply to production
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'APPLY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    env:
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: What will change
+        shell: bash
+        run: |
+          set +e; pnpm -s db:pending; code=$?; set -e
+          [[ $code == 0 ]] && { echo "Nothing to apply."; echo "NOTHING=1" >> "$GITHUB_ENV"; exit 0; }
+          [[ $code == 3 ]] || { echo "::error::Could not read the production database."; exit 1; }
+      - name: Apply
+        if: env.NOTHING != '1'
+        run: pnpm -s db:migrate
+      - name: Check
+        run: pnpm -s db:pending

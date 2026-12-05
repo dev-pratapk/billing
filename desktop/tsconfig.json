@@ -19,6 +19,21 @@
     "paths": {
       "@/*": [
         "../src/*"
+      ],
+      "@whiskeysockets/baileys": [
+        "./node_modules/@whiskeysockets/baileys"
+      ],
+      "pino": [
+        "./node_modules/pino"
+      ],
+      "jspdf": [
+        "./node_modules/jspdf"
+      ],
+      "jspdf-autotable": [
+        "./node_modules/jspdf-autotable"
+      ],
+      "qrcode": [
+        "./node_modules/@types/qrcode"
       ]
     }
   },

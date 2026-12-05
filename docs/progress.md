@@ -5,6 +5,19 @@ what changed, how it was verified, what's next, anything the next session must k
 
 ---
 
+## 2026-12-05 · Pipeline: checks, web deploy, desktop auto-update (ADR 0025)
+
+- `.github/workflows/pipeline.yml`: verify.sh on a Postgres service + desktop tests on every push/PR; on
+  main, deploy the web app (stops if production is missing database changes; `pnpm db:pending`, read
+  only) and publish the desktop installer to a public releases repo. `db-migrate.yml`: apply production
+  database changes, by hand only (type APPLY). Old hand-started `desktop.yml` removed.
+- Desktop: fixed the self-updater (named ESM import of electron-updater was undefined, so updates never
+  ran); installs a downloaded update after 3 minutes in the tray, or "Restart to update now"; checks hourly.
+- Verified: desktop tests 13 pass (incl. updater loads inside Electron, install rule); `db:pending` on an
+  up-to-date and an empty database; workflow YAML parses; change detection on sample file lists. The
+  workflows themselves run on GitHub for the first time after the owner's setup (docs/deploy.md).
+- Next: owner setup in docs/deploy.md; first desktop release; production migrations 0013–0022.
+
 ## 2026-12-04 · Desktop app D4: tray, daily backup file, update script (ADR 0024)
 
 - Closing the window keeps the app in the tray (WhatsApp keeps sending); tray menu with status, Back up

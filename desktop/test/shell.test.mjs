@@ -313,3 +313,19 @@ test("closing the window keeps the app running in the tray; opening it again sho
     await done();
   }
 });
+
+test("the self-updater loads inside Electron", async () => {
+  const { app, done } = await launch({ VGR_URL: base, VGR_UPDATE_SELFTEST: "1" });
+  try {
+    const line = await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("no self-test line")), 15_000);
+      app.process().stdout.on("data", (d) => {
+        const m = /updater-selftest: (.*)/.exec(String(d));
+        if (m) (clearTimeout(t), resolve(m[1].trim()));
+      });
+    });
+    assert.equal(line, "function");
+  } finally {
+    await done();
+  }
+});

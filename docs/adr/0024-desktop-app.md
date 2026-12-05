@@ -44,8 +44,8 @@ An **Electron thin shell** in `desktop/` (own package, own lock file, like `agen
     close the app, install silently and open it again. Needs Git, Node.js 22 and the repository cloned.
   - Cash drawer later, once the printer's drawer port is confirmed.
 - Installer: NSIS one-click, per user (no admin needed), desktop and Start-menu shortcuts. Built on
-  Windows by the hand-started GitHub Actions workflow `.github/workflows/desktop.yml`; on Linux only the
-  zip / unpacked build works (NSIS needs Wine).
+  Windows by the pipeline (ADR 0025), which also publishes updates; on Linux only the zip / unpacked
+  build works (NSIS needs Wine).
 
 ## Rejected
 - **Tauri:** smaller installer, but uses the system WebView2 and Rust; the WhatsApp sender is Node
