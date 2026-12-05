@@ -15,7 +15,18 @@ xvfb-run -a npm test                        # Linux without a screen; plain `npm
 
 The pipeline does it (ADR 0025, `docs/deploy.md`): every push to `main` that changes the desktop app
 publishes a new version to the public releases repository, and installed apps update themselves (in the
-tray, never during a bill). By hand on a Windows PC: `npm ci && npm run dist:win` → `release/`.
+tray, never during a bill).
+
+By hand, one command on Windows, Linux or macOS (no Wine needed); the pipeline runs the same script:
+
+```bash
+node make-exe.mjs                                   # → release/VGR-Boutique-Setup-x.y.z.exe
+node make-exe.mjs --url https://<shop address>      # the app opens this address without asking
+node make-exe.mjs --publish                         # also publish it (GH_TOKEN + DESKTOP_RELEASES_REPO)
+```
+
+Installed apps look for updates in `dev-pratapk/vgr-desktop-releases` unless `--repo owner/name` or
+`DESKTOP_RELEASES_REPO` says otherwise.
 
 ## Install on the counter laptop
 

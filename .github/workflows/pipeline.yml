@@ -237,8 +237,7 @@ jobs:
       - name: Build and publish the installer
         run: |
           if [[ -z "$GH_TOKEN" ]]; then echo "::error::Missing secret DESKTOP_RELEASES_TOKEN (see docs/deploy.md)"; exit 1; fi
-          npm run build
-          npx electron-builder --win nsis --config electron-builder.config.cjs --publish always
+          node make-exe.mjs --publish
       - uses: actions/upload-artifact@v4
         with:
           name: VGR-Boutique-Setup-${{ env.VERSION }}

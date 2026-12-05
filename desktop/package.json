@@ -11,8 +11,9 @@
     "start": "npm run build && electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
-    "dist:win": "npm run build && electron-builder --win nsis --config electron-builder.config.cjs --publish never",
-    "release:win": "npm run build && electron-builder --win nsis --config electron-builder.config.cjs --publish always"
+    "exe": "node make-exe.mjs",
+    "dist:win": "node make-exe.mjs",
+    "release:win": "node make-exe.mjs --publish"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "6.7.24",
