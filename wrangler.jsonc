@@ -19,7 +19,7 @@
   ],
   "vars": {
     // Change to your custom domain if you add one.
-    "BETTER_AUTH_URL": "https://vgr-boutique.<your-subdomain>.workers.dev"
+    "BETTER_AUTH_URL": "https://vgr-boutique.maas-physio.workers.dev"
   },
   // Secrets (never in this file): DATABASE_URL, BETTER_AUTH_SECRET
   //   pnpm wrangler secret put DATABASE_URL
